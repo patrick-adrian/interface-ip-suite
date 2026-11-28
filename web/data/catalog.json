@@ -1,0 +1,145 @@
+{
+  "site": {
+    "brand": "interface ip",
+    "name": "interface ip",
+    "tagline": "Synthesizable interface IP, verified block by block.",
+    "lede": "AXI first, then JTAG, Ethernet, USB, PCIe, storage, and HDMI - each core ships with RTL, a verification report, and a handshake animation."
+  },
+  "families": [
+    {
+      "id": "axi",
+      "label": "AXI",
+      "sourceLabel": "Source",
+      "sourceHint": "RTL, SVA, VIP, testbench, and tests for this block."
+    },
+    {
+      "id": "io",
+      "label": "I/O & link",
+      "sourceLabel": "Source",
+      "sourceHint": "PHY-bound digital protocol logic once each family lands."
+    }
+  ],
+  "components": [
+    {
+      "id": "axil-regbank",
+      "family": "axi",
+      "name": "AXI4-Lite regbank",
+      "status": "active",
+      "summary": "AXI4-Lite subordinate with NUM_REGS registers, per-bit RW/RO, verified in Verilator - regression, coverage, and mutation testing.",
+      "sources": [
+        { "path": "rtl/axil_regbank.sv", "label": "RTL · axil_regbank.sv" },
+        { "path": "rtl/axi_pkg.sv", "label": "RTL · axi_pkg.sv" },
+        { "path": "rtl/axil_regbank_sva.sv", "label": "SVA · axil_regbank_sva.sv" },
+        { "path": "rtl/axil_regbank_bind.sv", "label": "SVA · axil_regbank_bind.sv" },
+        { "path": "rtl/axil_protocol_checker.sv", "label": "SVA · axil_protocol_checker.sv" },
+        { "path": "verif/ip_tb_pkg.sv", "label": "Common · ip_tb_pkg.sv" },
+        { "path": "verif/ip_report.svh", "label": "Common · ip_report.svh" },
+        { "path": "verif/ip_coverage.svh", "label": "Common · ip_coverage.svh" },
+        { "path": "verif/ip_tb_macros.svh", "label": "Common · ip_tb_macros.svh" },
+        { "path": "verif/axil_vip_pkg.sv", "label": "VIP · axil_vip_pkg.sv" },
+        { "path": "verif/axil_tb_if.sv", "label": "VIP · axil_tb_if.sv" },
+        { "path": "verif/axil_txn.svh", "label": "VIP · axil_txn.svh" },
+        { "path": "verif/axil_cfg.svh", "label": "VIP · axil_cfg.svh" },
+        { "path": "verif/axil_master_driver.svh", "label": "VIP · axil_master_driver.svh" },
+        { "path": "verif/axil_monitor.svh", "label": "VIP · axil_monitor.svh" },
+        { "path": "verif/axil_protocol_cov.svh", "label": "VIP · axil_protocol_cov.svh" },
+        { "path": "verif/tb_axil_regbank.sv", "label": "TB · tb_axil_regbank.sv" },
+        { "path": "verif/axil_regbank_tb_pkg.sv", "label": "TB · axil_regbank_tb_pkg.sv" },
+        { "path": "verif/axil_regbank_tb_cfg_pkg.sv", "label": "TB · axil_regbank_tb_cfg_pkg.sv" },
+        { "path": "verif/axil_regbank_hw_if.sv", "label": "TB · axil_regbank_hw_if.sv" },
+        { "path": "verif/axil_regbank_env.svh", "label": "TB · axil_regbank_env.svh" },
+        { "path": "verif/axil_regbank_model.svh", "label": "TB · axil_regbank_model.svh" },
+        { "path": "verif/axil_regbank_scoreboard.svh", "label": "TB · axil_regbank_scoreboard.svh" },
+        { "path": "verif/axil_regbank_cov.svh", "label": "TB · axil_regbank_cov.svh" },
+        { "path": "verif/axil_regbank_base_test.svh", "label": "TB · axil_regbank_base_test.svh" },
+        { "path": "verif/axil_regbank_test_factory.svh", "label": "TB · axil_regbank_test_factory.svh" },
+        { "path": "verif/axil_regbank_smoke_test.svh", "label": "Test · smoke" },
+        { "path": "verif/axil_regbank_reset_test.svh", "label": "Test · reset" },
+        { "path": "verif/axil_regbank_strobe_test.svh", "label": "Test · strobe" },
+        { "path": "verif/axil_regbank_access_test.svh", "label": "Test · access" },
+        { "path": "verif/axil_regbank_decode_test.svh", "label": "Test · decode" },
+        { "path": "verif/axil_regbank_aw_w_skew_test.svh", "label": "Test · aw_w_skew" },
+        { "path": "verif/axil_regbank_backpressure_test.svh", "label": "Test · backpressure" },
+        { "path": "verif/axil_regbank_throughput_test.svh", "label": "Test · throughput" },
+        { "path": "verif/axil_regbank_random_test.svh", "label": "Test · random" }
+      ],
+      "report": "reports/axil_regbank.md",
+      "animations": [
+        { "id": "write", "title": "Write channel" },
+        { "id": "read", "title": "Read channel" },
+        { "id": "concurrent", "title": "Concurrent R/W" },
+        { "id": "backpressure", "title": "Backpressure" }
+      ]
+    },
+    {
+      "id": "axil-manager",
+      "family": "axi",
+      "name": "AXI4-Lite manager",
+      "status": "planned",
+      "summary": "Command interface to AXI4-Lite with outstanding transactions - next milestone after the regbank."
+    },
+    {
+      "id": "axil-xbar",
+      "family": "axi",
+      "name": "AXI4-Lite interconnect",
+      "status": "planned",
+      "summary": "1:N decoder, N:1 arbiter, and M×N crossbar built on the manager and subordinate VIP."
+    },
+    {
+      "id": "axi4-memory",
+      "family": "axi",
+      "name": "AXI4 subordinate",
+      "status": "planned",
+      "summary": "Single-beat memory subordinate with IDs, then bursts (INCR, WRAP, FIXED)."
+    },
+    {
+      "id": "axi4-stream",
+      "family": "axi",
+      "name": "AXI4-Stream",
+      "status": "planned",
+      "summary": "Register slice, FIFO, width converter, mux and broadcast."
+    },
+    {
+      "id": "jtag-tap",
+      "family": "io",
+      "name": "JTAG TAP",
+      "status": "planned",
+      "summary": "IEEE 1149.1 TAP with IDCODE, BYPASS, and boundary-scan register."
+    },
+    {
+      "id": "eth-mac",
+      "family": "io",
+      "name": "Ethernet MAC",
+      "status": "planned",
+      "summary": "MAC TX/RX with FCS over GMII; AXI4-Stream on the user side."
+    },
+    {
+      "id": "usb",
+      "family": "io",
+      "name": "USB 2.0 / 3.x",
+      "status": "planned",
+      "summary": "Device protocol engine to UTMI+/ULPI or PIPE - stop at the documented PHY boundary."
+    },
+    {
+      "id": "pcie",
+      "family": "io",
+      "name": "PCIe",
+      "status": "planned",
+      "summary": "Transaction and data-link layers against a PIPE or vendor hard-IP boundary."
+    },
+    {
+      "id": "nvme",
+      "family": "io",
+      "name": "NVMe / SATA",
+      "status": "planned",
+      "summary": "NVMe controller register and queue logic over a PCIe endpoint; SATA link/transport next."
+    },
+    {
+      "id": "hdmi",
+      "family": "io",
+      "name": "HDMI TX/RX",
+      "status": "planned",
+      "summary": "TMDS encode/decode and video timing; serialization left to I/O SerDes."
+    }
+  ]
+}

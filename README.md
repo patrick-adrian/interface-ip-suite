@@ -63,6 +63,7 @@ verification/
 jtag/ ethernet/ usb/ pcie/ sata/ nvme/ hdmi/   planned families (README only)
 scripts/                  regression, coverage merge, mutation testing, tool check
 reports/                  verification reports; regression outputs (git-ignored)
+web/                      static catalog site
 ```
 
 Every IP family follows the same internal layout; see
@@ -85,6 +86,12 @@ where it stops and a PHY, transceiver, or SerDes takes over.
 | NVMe | Protocol carried over PCIe | Controller logic on top of a PCIe endpoint |
 | M.2 | Form factor (connector and card) | Not RTL; noted for NVMe/SATA context only |
 | HDMI | Video link (TMDS) | TMDS encode/decode, framing; serialization by I/O SerDes |
+
+## Catalog site
+
+```bash
+cd web && python3 -m http.server 8080
+```
 
 ## Documentation
 
