@@ -1,9 +1,8 @@
 /**
- * AXI4-Lite handshake wave animations for the catalog.
- * Each scenario is a list of signal traces over discrete cycles.
+ * Catalog animations: block dataflow diagrams and AXI handshake waves.
  */
 
-const SCENARIOS = {
+const WAVE_SCENARIOS = {
   write: {
     title: "Write channel",
     blurb:
@@ -86,14 +85,197 @@ const SCENARIOS = {
   },
 };
 
+/**
+ * Layout: Manager (outside left) <-> axil_regbank shell (center) <-> HW (outside right).
+ * Title band at top of the shell keeps the IP name clear of inner nodes.
+ */
+const IP_SHELL = { x: 140, y: 36, w: 380, h: 268, label: "axil_regbank" };
+
+const BLOCK_NODES = {
+  mgr: { x: 12, y: 148, w: 100, h: 52, label: "AXI manager", outside: true },
+  aw: { x: 160, y: 92, w: 64, h: 32, label: "AW" },
+  w: { x: 160, y: 136, w: 64, h: 32, label: "W" },
+  ar: { x: 160, y: 188, w: 64, h: 32, label: "AR" },
+  b: { x: 160, y: 244, w: 64, h: 32, label: "B" },
+  r: { x: 240, y: 244, w: 64, h: 32, label: "R" },
+  decode: { x: 268, y: 132, w: 88, h: 48, label: "Decode" },
+  regs: { x: 388, y: 108, w: 112, h: 108, label: "Reg file", labelY: 22 },
+  hw: { x: 548, y: 148, w: 104, h: 52, label: "SoC / HW", outside: true },
+};
+
+const BLOCK_EDGES = [
+  { id: "e-mgr-aw", d: "M112 160 C128 160, 140 108, 160 108" },
+  { id: "e-mgr-w", d: "M112 168 L160 152" },
+  { id: "e-mgr-ar", d: "M112 184 C128 184, 140 204, 160 204" },
+  { id: "e-aw-dec", d: "M224 108 L268 146" },
+  { id: "e-w-dec", d: "M224 152 L268 156" },
+  { id: "e-ar-dec", d: "M224 204 L268 170" },
+  { id: "e-dec-regs", d: "M356 156 L388 156" },
+  { id: "e-regs-hw", d: "M500 160 L548 168" },
+  { id: "e-regs-b", d: "M410 216 C360 236, 240 252, 224 260" },
+  { id: "e-regs-r", d: "M430 216 C390 236, 320 252, 304 260" },
+  { id: "e-b-mgr", d: "M160 260 C112 260, 96 220, 62 186" },
+  { id: "e-r-mgr", d: "M240 276 C160 288, 96 230, 62 186" },
+];
+
+const BLOCK_SCENARIOS = {
+  "block-overview": {
+    title: "Block overview",
+    blurb:
+      "The dashed box is the axil_regbank IP. An AXI manager talks to it on the left; SoC hardware sees registers on the right.",
+    steps: [
+      {
+        label: "The IP",
+        caption: "Everything inside the dashed box is axil_regbank: AXI ports, decode, and the register file.",
+        nodes: ["decode", "regs", "aw", "w", "ar", "b", "r"],
+        edges: [],
+        highlightIp: true,
+      },
+      {
+        label: "Neighbors",
+        caption: "Outside the IP: an AXI manager on the bus, and SoC logic on the hardware-side ports.",
+        nodes: ["mgr", "hw", "decode", "regs"],
+        edges: ["e-regs-hw"],
+      },
+      {
+        label: "Write path",
+        caption: "Manager write (AW/W) enters the IP, hits decode and the reg file, then B returns.",
+        nodes: ["mgr", "aw", "w", "decode", "regs", "b", "hw"],
+        edges: ["e-mgr-aw", "e-mgr-w", "e-aw-dec", "e-w-dec", "e-dec-regs", "e-regs-b", "e-b-mgr", "e-regs-hw"],
+      },
+      {
+        label: "Read path",
+        caption: "Manager read (AR) enters the IP; R returns reg_q_o from inside the regbank.",
+        nodes: ["mgr", "ar", "decode", "regs", "r", "hw"],
+        edges: ["e-mgr-ar", "e-ar-dec", "e-dec-regs", "e-regs-r", "e-r-mgr", "e-regs-hw"],
+      },
+    ],
+  },
+  "block-write": {
+    title: "Write path",
+    blurb:
+      "Traffic crosses into axil_regbank on AW/W. Inside the IP, decode updates the reg file; B and reg_wr_o leave the block.",
+    steps: [
+      {
+        label: "Idle",
+        caption: "axil_regbank is ready on AW and W.",
+        nodes: ["mgr", "aw", "w", "decode", "regs", "b"],
+        edges: [],
+      },
+      {
+        label: "AW",
+        caption: "Write address enters the IP (AWVALID & AWREADY).",
+        nodes: ["mgr", "aw", "decode"],
+        edges: ["e-mgr-aw", "e-aw-dec"],
+      },
+      {
+        label: "W",
+        caption: "Write data and strobes enter the IP (WVALID & WREADY).",
+        nodes: ["mgr", "w", "decode"],
+        edges: ["e-mgr-w", "e-w-dec"],
+      },
+      {
+        label: "Decode",
+        caption: "Inside axil_regbank: word address maps to a register index.",
+        nodes: ["decode", "regs"],
+        edges: ["e-dec-regs"],
+      },
+      {
+        label: "Update",
+        caption: "Reg file updates; RO bits still follow reg_hw_i from outside the IP.",
+        nodes: ["regs", "hw"],
+        edges: ["e-regs-hw"],
+      },
+      {
+        label: "Response",
+        caption: "B leaves axil_regbank toward the manager; reg_wr_o pulses on the HW side.",
+        nodes: ["regs", "b", "mgr", "hw"],
+        edges: ["e-regs-b", "e-b-mgr", "e-regs-hw"],
+      },
+    ],
+  },
+  "block-read": {
+    title: "Read path",
+    blurb:
+      "AR enters axil_regbank; the next cycle R leaves with the value from the IP's register file.",
+    steps: [
+      {
+        label: "Idle",
+        caption: "axil_regbank is ready on AR.",
+        nodes: ["mgr", "ar", "decode", "regs", "r"],
+        edges: [],
+      },
+      {
+        label: "AR",
+        caption: "Read address enters the IP (ARVALID & ARREADY).",
+        nodes: ["mgr", "ar", "decode"],
+        edges: ["e-mgr-ar", "e-ar-dec"],
+      },
+      {
+        label: "Decode",
+        caption: "Inside the IP: word address picks a register (or marks unmapped).",
+        nodes: ["decode", "regs"],
+        edges: ["e-dec-regs"],
+      },
+      {
+        label: "Sample",
+        caption: "Reg file builds reg_q_o from stored bits and reg_hw_i.",
+        nodes: ["regs", "hw"],
+        edges: ["e-regs-hw"],
+      },
+      {
+        label: "Response",
+        caption: "R leaves axil_regbank; reg_rd_o pulses on OKAY.",
+        nodes: ["regs", "r", "mgr", "hw"],
+        edges: ["e-regs-r", "e-r-mgr", "e-regs-hw"],
+      },
+    ],
+  },
+  "block-decode": {
+    title: "Address decode",
+    blurb:
+      "Decode lives inside axil_regbank. Mapped indices hit the reg file; past NUM_REGS returns SLVERR with no side effects.",
+    steps: [
+      {
+        label: "Address in",
+        caption: "Manager address crosses into the IP on AW or AR.",
+        nodes: ["mgr", "aw", "ar", "decode"],
+        edges: ["e-mgr-aw", "e-mgr-ar", "e-aw-dec", "e-ar-dec"],
+      },
+      {
+        label: "Word index",
+        caption: "Inside axil_regbank: drop byte-offset bits to get the word index.",
+        nodes: ["decode"],
+        edges: [],
+      },
+      {
+        label: "Mapped",
+        caption: "index < NUM_REGS: access the reg file inside the IP, respond OKAY.",
+        nodes: ["decode", "regs", "hw"],
+        edges: ["e-dec-regs", "e-regs-hw"],
+      },
+      {
+        label: "Unmapped",
+        caption: "index >= NUM_REGS: SLVERR out of the IP; no register or HW-side pulse.",
+        nodes: ["decode", "b", "r", "mgr"],
+        edges: ["e-regs-b", "e-regs-r", "e-b-mgr", "e-r-mgr"],
+        warn: true,
+      },
+    ],
+  },
+};
+
 const ROW_H = 28;
 const LABEL_W = 96;
 const PAD_Y = 28;
 const CYCLE_W = 56;
 
-export function getScenario(id) {
-  return SCENARIOS[id] ?? null;
+export function getAnimationMeta(id) {
+  if (BLOCK_SCENARIOS[id]) return { kind: "block", scenario: BLOCK_SCENARIOS[id] };
+  if (WAVE_SCENARIOS[id]) return { kind: "wave", scenario: WAVE_SCENARIOS[id] };
+  return null;
 }
+
 
 function pathForTrace(values, x0, yMid, cycleW, amp) {
   if (!values.length) return "";
@@ -114,7 +296,7 @@ function pathForTrace(values, x0, yMid, cycleW, amp) {
   return parts.join(" ");
 }
 
-function buildSvg(scenario, cursor) {
+function buildWaveSvg(scenario, cursor) {
   const n = scenario.cycles;
   const signals = scenario.signals;
   const width = LABEL_W + n * CYCLE_W + 24;
@@ -178,15 +360,66 @@ function signalSnapshot(scenario, cycle) {
     .join("");
 }
 
-/**
- * Mount a playable wave animation into `root`.
- * Returns a dispose() function.
- */
-export function mountWaveAnimation(root, scenarioId) {
-  const scenario = getScenario(scenarioId);
+function buildBlockSvg(step) {
+  const activeNodes = new Set(step.nodes ?? []);
+  const activeEdges = new Set(step.edges ?? []);
+  const warn = Boolean(step.warn);
+  const highlightIp = Boolean(step.highlightIp);
+
+  const shellBody = `<g class="block-ip-shell${highlightIp ? " is-on" : ""}">
+    <rect x="${IP_SHELL.x}" y="${IP_SHELL.y}" width="${IP_SHELL.w}" height="${IP_SHELL.h}" rx="12" />
+  </g>`;
+
+  const shellLabel = `<g class="block-ip-chrome">
+    <rect class="block-ip-band" x="${IP_SHELL.x + 1}" y="${IP_SHELL.y + 1}" width="${IP_SHELL.w - 2}" height="42" rx="11" />
+    <text class="block-ip-label" x="${IP_SHELL.x + 14}" y="${IP_SHELL.y + 19}">${IP_SHELL.label}</text>
+    <text class="block-ip-sub" x="${IP_SHELL.x + 14}" y="${IP_SHELL.y + 35}">AXI4-Lite subordinate IP</text>
+  </g>`;
+
+  const edges = BLOCK_EDGES.map((e) => {
+    const on = activeEdges.has(e.id);
+    return `<path class="block-edge${on ? " is-on" : ""}${warn && on ? " is-warn" : ""}" d="${e.d}" data-edge="${e.id}" />`;
+  }).join("");
+
+  const nodes = Object.entries(BLOCK_NODES)
+    .map(([id, n]) => {
+      const on = activeNodes.has(id);
+      const cx = n.x + n.w / 2;
+      const ty = n.labelY != null ? n.y + n.labelY : n.y + n.h / 2 + 4;
+      const outside = n.outside ? " is-outside" : "";
+      const warnCls =
+        warn && on && (id === "b" || id === "r" || id === "decode") ? " is-warn" : "";
+      return `<g class="block-node${on ? " is-on" : ""}${outside}${warnCls}" data-node="${id}">
+        <rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="8" />
+        <text x="${cx}" y="${ty}" text-anchor="middle">${n.label}</text>
+      </g>`;
+    })
+    .join("");
+
+  const regsExtra = activeNodes.has("regs")
+    ? `<g class="block-regs-slots">
+        <rect x="398" y="140" width="42" height="18" rx="3" class="slot" /><text x="419" y="153" text-anchor="middle" class="slot-t">RW</text>
+        <rect x="448" y="140" width="42" height="18" rx="3" class="slot" /><text x="469" y="153" text-anchor="middle" class="slot-t">RW</text>
+        <rect x="398" y="168" width="42" height="18" rx="3" class="slot mixed" /><text x="419" y="181" text-anchor="middle" class="slot-t">MIX</text>
+        <rect x="448" y="168" width="42" height="18" rx="3" class="slot ro" /><text x="469" y="181" text-anchor="middle" class="slot-t">RO</text>
+      </g>`
+    : "";
+
+  return `<svg class="block-svg" viewBox="0 0 668 320" role="img" aria-label="${step.label}: axil_regbank block diagram">
+    <text class="block-title" x="12" y="22">${step.label}</text>
+    ${shellBody}
+    ${edges}
+    ${nodes}
+    ${regsExtra}
+    ${shellLabel}
+  </svg>`;
+}
+
+function mountWaveAnimation(root, scenarioId) {
+  const scenario = WAVE_SCENARIOS[scenarioId];
   if (!root) return () => {};
   if (!scenario) {
-    root.innerHTML = `<p class="err">Unknown animation: ${scenarioId}</p>`;
+    root.innerHTML = `<p class="err">Unknown wave animation: ${scenarioId}</p>`;
     return () => {};
   }
 
@@ -214,7 +447,7 @@ export function mountWaveAnimation(root, scenarioId) {
   const toggleBtn = root.querySelector('[data-act="toggle"]');
 
   function paint() {
-    frame.innerHTML = buildSvg(scenario, cycle);
+    frame.innerHTML = buildWaveSvg(scenario, cycle);
     chips.innerHTML = signalSnapshot(scenario, cycle);
     cycleEl.textContent = String(cycle);
   }
@@ -263,4 +496,117 @@ export function mountWaveAnimation(root, scenarioId) {
   else toggleBtn.textContent = "Step";
 
   return () => stop();
+}
+
+function mountBlockAnimation(root, scenarioId) {
+  const scenario = BLOCK_SCENARIOS[scenarioId];
+  if (!root) return () => {};
+  if (!scenario) {
+    root.innerHTML = `<p class="err">Unknown block animation: ${scenarioId}</p>`;
+    return () => {};
+  }
+
+  let step = 0;
+  let playing = true;
+  let timer = null;
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const n = scenario.steps.length;
+
+  root.innerHTML = `
+    <div class="block-player">
+      <p class="wave-blurb">${scenario.blurb}</p>
+      <div class="wave-toolbar">
+        <button type="button" class="btn btn-secondary btn-md" data-act="toggle">${reduced ? "Step" : "Pause"}</button>
+        <button type="button" class="btn btn-secondary btn-md" data-act="reset">Reset</button>
+        <span class="wave-cycle-label">Step <strong data-step>1</strong> / ${n}</span>
+      </div>
+      <div class="block-frame" data-frame></div>
+      <p class="block-caption" data-caption></p>
+      <ol class="block-steps" data-steps>
+        ${scenario.steps.map((s, i) => `<li data-i="${i}">${s.label}</li>`).join("")}
+      </ol>
+    </div>
+  `;
+
+  const frame = root.querySelector("[data-frame]");
+  const caption = root.querySelector("[data-caption]");
+  const stepEl = root.querySelector("[data-step]");
+  const stepsList = root.querySelector("[data-steps]");
+  const toggleBtn = root.querySelector('[data-act="toggle"]');
+
+  function paint() {
+    const s = scenario.steps[step];
+    frame.innerHTML = buildBlockSvg(s);
+    caption.textContent = s.caption;
+    stepEl.textContent = String(step + 1);
+    stepsList.querySelectorAll("li").forEach((li) => {
+      li.classList.toggle("is-current", Number(li.dataset.i) === step);
+    });
+  }
+
+  function stop() {
+    if (timer) {
+      clearInterval(timer);
+      timer = null;
+    }
+    playing = false;
+    toggleBtn.textContent = "Play";
+  }
+
+  function start() {
+    if (reduced) return;
+    stop();
+    playing = true;
+    toggleBtn.textContent = "Pause";
+    timer = setInterval(() => {
+      step = (step + 1) % n;
+      paint();
+    }, 1400);
+  }
+
+  toggleBtn.addEventListener("click", () => {
+    if (reduced) {
+      step = (step + 1) % n;
+      paint();
+      return;
+    }
+    if (playing && timer) {
+      stop();
+      return;
+    }
+    start();
+  });
+
+  root.querySelector('[data-act="reset"]').addEventListener("click", () => {
+    step = 0;
+    paint();
+    if (!reduced) start();
+  });
+
+  stepsList.addEventListener("click", (e) => {
+    const li = e.target.closest("li[data-i]");
+    if (!li) return;
+    step = Number(li.dataset.i);
+    paint();
+  });
+
+  paint();
+  if (!reduced) start();
+  else toggleBtn.textContent = "Step";
+
+  return () => stop();
+}
+
+/**
+ * Mount a catalog animation (block or wave) into `root`.
+ * Returns a dispose() function.
+ */
+export function mountAnimation(root, animId) {
+  const meta = getAnimationMeta(animId);
+  if (!meta) {
+    if (root) root.innerHTML = `<p class="err">Unknown animation: ${animId}</p>`;
+    return () => {};
+  }
+  if (meta.kind === "block") return mountBlockAnimation(root, animId);
+  return mountWaveAnimation(root, animId);
 }

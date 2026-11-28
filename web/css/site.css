@@ -702,6 +702,9 @@ select {
   margin: 0 0 1rem;
   font-size: 0.9rem;
   color: var(--color-muted);
+  max-width: none;
+  overflow: visible;
+  white-space: normal;
 }
 
 .component-list {
@@ -761,8 +764,9 @@ select {
 }
 
 .detail {
+  min-width: 0;
   padding: 1.5rem 1.25rem 3rem;
-  overflow-x: hidden;
+  overflow-x: auto;
 }
 
 @media (min-width: 640px) {
@@ -1498,12 +1502,26 @@ table.results thead th {
   border: 1px solid var(--color-line);
   border-radius: 0.75rem;
   background: var(--color-surface);
-  overflow-x: auto;
+  max-width: 100%;
+  overflow: visible;
+  scroll-margin-top: 5.5rem;
+}
+
+.anim-kind-tabs,
+.preset-tabs {
+  scroll-margin-top: 5.5rem;
+}
+
+.block-player,
+.wave-player {
+  min-width: 0;
+  max-width: 100%;
+  overflow: visible;
 }
 
 .wave-blurb {
   margin: 0 0 1rem;
-  max-width: 44rem;
+  max-width: none;
   color: var(--color-muted);
   font-size: 0.95rem;
   line-height: 1.55;
@@ -1533,7 +1551,6 @@ table.results thead th {
 .wave-svg {
   display: block;
   width: 100%;
-  min-width: 28rem;
   height: auto;
   font-family: var(--font-mono);
 }
@@ -1631,4 +1648,229 @@ table.results thead th {
 .wave-chip.is-accent.is-high {
   border-color: rgb(3 105 161 / 0.45);
   background: #e0f2fe;
+}
+
+/* -- Animation kind tabs -- */
+.anim-kind-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.85rem 0 0.65rem;
+}
+
+.anim-kind-tabs button {
+  appearance: none;
+  border: 1px solid var(--color-line-strong);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-muted);
+  padding: 0.4rem 0.9rem;
+  font-size: 0.85rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.anim-kind-tabs button[aria-selected="true"] {
+  background: var(--color-ink);
+  border-color: var(--color-ink);
+  color: #fff;
+}
+
+/* -- Block diagram animation -- */
+.block-frame {
+  max-width: 100%;
+  overflow: visible;
+}
+
+.block-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  font-family: var(--font-sans);
+}
+
+.block-svg text {
+  paint-order: stroke fill;
+}
+
+.wave-frame {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.block-title {
+  fill: var(--color-ink);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.block-edge {
+  fill: none;
+  stroke: var(--color-line-strong);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  transition:
+    stroke 0.35s var(--ease-out-soft),
+    stroke-width 0.35s;
+}
+
+.block-edge.is-on {
+  stroke: var(--color-accent-ink);
+  stroke-width: 2.25;
+}
+
+.block-edge.is-warn {
+  stroke: #b45309;
+}
+
+.block-node rect {
+  fill: var(--color-canvas);
+  stroke: var(--color-line-strong);
+  stroke-width: 1.5;
+  transition:
+    fill 0.35s var(--ease-out-soft),
+    stroke 0.35s,
+    filter 0.35s;
+}
+
+.block-node text {
+  fill: var(--color-muted);
+  font-size: 11px;
+  font-weight: 600;
+  pointer-events: none;
+  transition: fill 0.35s;
+}
+
+.block-node.is-on rect {
+  fill: var(--color-accent-soft);
+  stroke: var(--color-accent-ink);
+}
+
+.block-node.is-on text {
+  fill: var(--color-accent-ink);
+}
+
+.block-node.is-warn rect {
+  fill: #fff7ed;
+  stroke: #b45309;
+}
+
+.block-node.is-warn text {
+  fill: #9a3412;
+}
+
+.block-regs-slots .slot {
+  fill: #fff;
+  stroke: var(--color-accent-ink);
+  stroke-width: 1;
+}
+
+.block-regs-slots .slot.mixed {
+  fill: #e0f2fe;
+}
+
+.block-regs-slots .slot.ro {
+  fill: #f1f5f9;
+  stroke: var(--color-muted);
+}
+
+.block-regs-slots .slot-t {
+  fill: var(--color-ink);
+  font-size: 8px;
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+
+.block-caption {
+  margin: 0.85rem 0 0;
+  max-width: 44rem;
+  color: var(--color-muted);
+  font-size: 0.95rem;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+.block-steps {
+  list-style: none;
+  margin: 1rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.block-steps li {
+  padding: 0.3rem 0.65rem;
+  border: 1px solid var(--color-line);
+  border-radius: 0.45rem;
+  background: var(--color-canvas);
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--color-muted);
+  cursor: pointer;
+  transition:
+    background 0.2s,
+    border-color 0.2s,
+    color 0.2s;
+}
+
+.block-steps li:hover {
+  border-color: var(--color-line-strong);
+  color: var(--color-ink);
+}
+
+.block-steps li.is-current {
+  border-color: rgb(56 189 248 / 0.55);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-ink);
+}
+
+.block-ip-shell > rect {
+  fill: rgb(56 189 248 / 0.04);
+  stroke: var(--color-accent-ink);
+  stroke-width: 1.75;
+  stroke-dasharray: 6 4;
+  transition:
+    fill 0.35s var(--ease-out-soft),
+    stroke-width 0.35s;
+}
+
+.block-ip-shell.is-on > rect {
+  fill: rgb(56 189 248 / 0.1);
+  stroke-width: 2.25;
+  stroke-dasharray: none;
+}
+
+.block-ip-band {
+  fill: #fafaf8;
+  stroke: none;
+  pointer-events: none;
+}
+
+.block-ip-label {
+  fill: var(--color-accent-ink);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.block-ip-sub {
+  fill: var(--color-muted);
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.block-node.is-outside rect {
+  fill: var(--color-surface);
+}
+
+.block-node.is-outside.is-on rect {
+  fill: #f8fafc;
+  stroke: var(--color-ink);
+}
+
+.block-node.is-outside.is-on text {
+  fill: var(--color-ink);
 }

@@ -1,4 +1,4 @@
-import { mountWaveAnimation } from "./animations.js";
+import { mountAnimation } from "./animations.js";
 
 const state = {
   catalog: null,
@@ -229,7 +229,7 @@ function showAnimation(id) {
     return;
   }
 
-  state.disposeAnim = mountWaveAnimation(host, state.activeAnimId);
+  state.disposeAnim = mountAnimation(host, state.activeAnimId);
 }
 
 async function setDetailTab(tab) {
@@ -261,8 +261,35 @@ async function wireActivePanels(component) {
   }
 
   if (component.animations?.length) {
-    state.activeAnimId = component.animations[0].id;
+    const blockAnims = component.animations.filter((a) => (a.kind || "wave") === "block");
+    const waveAnims = component.animations.filter((a) => (a.kind || "wave") === "wave");
+    state.activeAnimId =
+      (blockAnims[0] || waveAnims[0] || component.animations[0]).id;
+
+    const kindTabs = document.getElementById("anim-kind-tabs");
     const tabs = document.getElementById("anim-tabs");
+
+    function fillScenarioTabs(kind) {
+      const list = kind === "block" ? blockAnims : waveAnims;
+      if (!tabs || !list.length) return;
+      tabs.innerHTML = list
+        .map(
+          (d, i) =>
+            `<button type="button" role="tab" data-id="${d.id}" aria-selected="${i === 0}">${d.title}</button>`
+        )
+        .join("");
+      showAnimation(list[0].id);
+    }
+
+    kindTabs?.addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-kind]");
+      if (!btn) return;
+      kindTabs.querySelectorAll("button").forEach((b) => {
+        b.setAttribute("aria-selected", String(b === btn));
+      });
+      fillScenarioTabs(btn.dataset.kind);
+    });
+
     tabs?.addEventListener("click", (e) => {
       const btn = e.target.closest("button[data-id]");
       if (!btn) return;
@@ -318,10 +345,16 @@ async function renderActiveComponent(id) {
       </div>
       <div class="planned-panel">
         Same three panes as live cores - ${sourceLabel.toLowerCase()}, a verification
-        report, and a handshake animation - once this block ships.
+        report, and block / handshake animations - once this block ships.
       </div>`;
     return;
   }
+
+  const anims = component.animations || [];
+  const blockAnims = anims.filter((a) => (a.kind || "wave") === "block");
+  const waveAnims = anims.filter((a) => (a.kind || "wave") === "wave");
+  const initialKind = blockAnims.length ? "block" : "wave";
+  const initialAnims = initialKind === "block" ? blockAnims : waveAnims;
 
   detail.innerHTML = `
     <div class="detail-header">
@@ -357,9 +390,21 @@ async function renderActiveComponent(id) {
     </div>
 
     <div class="detail-panel" data-panel="animation" hidden>
-      <p class="hint">Cycle-accurate handshake waves for this block. Play, pause, or step through.</p>
+      <p class="hint">Block dataflow diagrams and cycle-accurate handshake waves. Play, pause, or step through.</p>
+      <div class="anim-kind-tabs" id="anim-kind-tabs" role="tablist" aria-label="Animation kind">
+        ${
+          blockAnims.length
+            ? `<button type="button" role="tab" data-kind="block" aria-selected="${initialKind === "block"}">Block</button>`
+            : ""
+        }
+        ${
+          waveAnims.length
+            ? `<button type="button" role="tab" data-kind="wave" aria-selected="${initialKind === "wave"}">Handshake</button>`
+            : ""
+        }
+      </div>
       <div class="diagram-tabs" id="anim-tabs" role="tablist">
-        ${component.animations
+        ${initialAnims
           .map(
             (d, i) =>
               `<button type="button" role="tab" data-id="${d.id}" aria-selected="${i === 0}">${d.title}</button>`

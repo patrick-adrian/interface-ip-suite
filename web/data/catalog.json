@@ -65,10 +65,14 @@
       ],
       "report": "reports/axil_regbank.md",
       "animations": [
-        { "id": "write", "title": "Write channel" },
-        { "id": "read", "title": "Read channel" },
-        { "id": "concurrent", "title": "Concurrent R/W" },
-        { "id": "backpressure", "title": "Backpressure" }
+        { "id": "block-overview", "title": "Overview", "kind": "block" },
+        { "id": "block-write", "title": "Write path", "kind": "block" },
+        { "id": "block-read", "title": "Read path", "kind": "block" },
+        { "id": "block-decode", "title": "Address decode", "kind": "block" },
+        { "id": "write", "title": "Write channel", "kind": "wave" },
+        { "id": "read", "title": "Read channel", "kind": "wave" },
+        { "id": "concurrent", "title": "Concurrent R/W", "kind": "wave" },
+        { "id": "backpressure", "title": "Backpressure", "kind": "wave" }
       ]
     },
     {
