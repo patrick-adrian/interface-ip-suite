@@ -1,0 +1,23 @@
+# Build and simulation outputs
+build/
+reports/regressions/
+
+# Waveforms
+*.fst
+*.vcd
+*.wdb
+
+# Vivado / xsim
+xsim.dir/
+.Xil/
+*.jou
+*.pb
+webtalk*
+
+# Python
+__pycache__/
+*.pyc
+
+# OS / editors
+.DS_Store
+*.swp

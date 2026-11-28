@@ -1,0 +1,82 @@
+# Injected bugs for `make mutate BLOCK=axil_regbank` (scripts/run_mutations.py).
+# Every mutant must be killed by axi/axi4_lite/regressions/axil_regbank.list.
+
+[strb_ignored] WSTRB ignored: every write updates all byte lanes
+file: axi/axi4_lite/rtl/axil_regbank.sv
+- assign bit_we = wr_byte_mask & MASK;
++ assign bit_we = MASK;
+
+[ro_shows_storage] Read-only bits return stored reset value instead of reg_hw_i
+file: axi/axi4_lite/rtl/axil_regbank.sv
+- assign reg_q_o[i] = (regs_q[i] & MASK) | (reg_hw_i[i] & ~MASK);
++ assign reg_q_o[i] = regs_q[i];
+
+[reset_value] Registers reset to zero instead of RESET_VAL
+file: axi/axi4_lite/rtl/axil_regbank.sv
+- regs_q[i]   <= RST;
++ regs_q[i]   <= '0;
+
+[unmapped_aliases] Unmapped writes alias onto a register and return OKAY
+file: axi/axi4_lite/rtl/axil_regbank.sv
+- assign wr_hit   = word_hit(wr_word);
++ assign wr_hit   = 1'b1;
+
+[unmapped_read_okay] Unmapped reads return OKAY
+file: axi/axi4_lite/rtl/axil_regbank.sv
+- rresp_q          <= axi_pkg::AXI_RESP_SLVERR;
++ rresp_q          <= axi_pkg::AXI_RESP_OKAY;
+
+[slverr_rdata] Unmapped reads return register 0 instead of zero data
+file: axi/axi4_lite/rtl/axil_regbank.sv
+- rdata_q          <= '0;
++ rdata_q          <= reg_q_o[0];
+
+[raw_forwarding] Same-cycle read returns the data being written
+file: axi/axi4_lite/rtl/axil_regbank.sv
+- rdata_q          <= reg_q_o[rd_idx];
++ rdata_q          <= (wr_fire && wr_hit && wr_idx == rd_idx) ? wr_data : reg_q_o[rd_idx];
+
+[w_hold_lost] Held W data not used (W arriving before AW loses its data)
+file: axi/axi4_lite/rtl/axil_regbank.sv
+- assign wr_data  = w_held_q  ? w_data_q  : s_axil_wdata;
++ assign wr_data  = s_axil_wdata;
+
+[aw_hold_lost] Held AW address not used (AW arriving before W loses its address)
+file: axi/axi4_lite/rtl/axil_regbank.sv
+- assign wr_word  = aw_held_q ? aw_word_q : s_axil_awaddr[ADDR_W-1:OFFSET_W];
++ assign wr_word  = s_axil_awaddr[ADDR_W-1:OFFSET_W];
+
+[b_before_w] Write fires (and BVALID asserts) without waiting for W
+file: axi/axi4_lite/rtl/axil_regbank.sv
+- assign wr_fire  = aw_avail & w_avail & b_free;
++ assign wr_fire  = aw_avail & b_free;
+
+[b_overwrite] A new write response overwrites one not yet accepted
+file: axi/axi4_lite/rtl/axil_regbank.sv
+- assign b_free   = ~bvalid_q | s_axil_bready;
++ assign b_free   = 1'b1;
+
+[rvalid_dropped] RVALID deasserted without RREADY
+file: axi/axi4_lite/rtl/axil_regbank.sv
+- end else if (s_axil_rready) begin
++ end else if (1'b1) begin
+
+[wr_pulse_missing] reg_wr_o not pulsed for writes with WSTRB[0] low
+file: axi/axi4_lite/rtl/axil_regbank.sv
+- reg_wr_q[i] <= sel;
++ reg_wr_q[i] <= sel & wr_strb[0];
+
+[rd_pulse_on_error] reg_rd_o pulsed for unmapped reads
+file: axi/axi4_lite/rtl/axil_regbank.sv
+- rdata_q          <= '0;
++ rdata_q          <= '0; reg_rd_q[0] <= 1'b1;
+
+[slow_awready] AWREADY low while a response is pending (legal, but halves throughput)
+file: axi/axi4_lite/rtl/axil_regbank.sv
+- assign s_axil_awready = ~aw_held_q;
++ assign s_axil_awready = ~aw_held_q & ~bvalid_q;
+
+[valid_during_reset] RVALID not cleared by reset
+file: axi/axi4_lite/rtl/axil_regbank.sv
+- rvalid_q  <= 1'b0;
++ rvalid_q  <= rvalid_q;

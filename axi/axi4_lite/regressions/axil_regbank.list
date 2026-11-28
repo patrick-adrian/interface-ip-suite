@@ -1,0 +1,35 @@
+# axil_regbank regression
+#   <test> [CFG=<cfg>] [SEED=<n>|random] [SEEDS=<n>,...] [+PLUSARG=value ...]
+# Configurations (axi/axi4_lite/tb/axil_regbank/block.mk):
+#   default  DATA_W=32, 16 registers, ADDR_W=8
+#   dw64     DATA_W=64, 16 registers, ADDR_W=9
+#   small    DATA_W=32,  5 registers, ADDR_W=5 (register count not a power of two)
+
+# Directed, default configuration
+axil_regbank_smoke_test
+axil_regbank_reset_test
+axil_regbank_strobe_test
+axil_regbank_access_test
+axil_regbank_decode_test
+axil_regbank_aw_w_skew_test
+axil_regbank_backpressure_test
+axil_regbank_throughput_test
+
+# Constrained random, several seeds
+axil_regbank_random_test            SEEDS=1,2,3
+
+# 64-bit data bus
+axil_regbank_reset_test             CFG=dw64
+axil_regbank_strobe_test            CFG=dw64
+axil_regbank_access_test            CFG=dw64
+axil_regbank_decode_test            CFG=dw64
+axil_regbank_backpressure_test      CFG=dw64
+axil_regbank_throughput_test        CFG=dw64
+axil_regbank_random_test            CFG=dw64 SEEDS=4,5
+
+# Non-power-of-two register count
+axil_regbank_reset_test             CFG=small
+axil_regbank_decode_test            CFG=small
+axil_regbank_aw_w_skew_test         CFG=small
+axil_regbank_throughput_test        CFG=small
+axil_regbank_random_test            CFG=small SEEDS=6,7

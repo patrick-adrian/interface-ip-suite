@@ -1,0 +1,100 @@
+# Interface IP Suite
+
+Synthesizable SystemVerilog (IEEE 1800-2017) interface IP with class-based,
+self-checking verification. Each core is built, tested, and documented on its
+own; cores share only small, generic packages.
+
+The suite is developed incrementally. **AXI is the first family, not the whole
+project**; see [docs/roadmap.md](docs/roadmap.md).
+
+## Status
+
+Only blocks with simulation evidence are listed as verified. "Verified" means
+the block's regression passes and the tests catch every injected bug in its
+mutation list (see [docs/verification_strategy.md](docs/verification_strategy.md)).
+
+| Block | Family | Description | Status |
+|---|---|---|---|
+| `axil_regbank` | AXI4-Lite | Subordinate with `NUM_REGS` registers, per-bit RW/RO | Verified in Verilator (see [report](reports/axil_regbank.md)) |
+| AXI4-Lite manager, interconnect | AXI4-Lite | | Planned, next |
+| AXI4, AXI4-Stream | AXI | | Planned |
+| JTAG, Ethernet MAC, USB, PCIe, SATA/NVMe, HDMI | | | Planned, see roadmap |
+
+Not yet done anywhere: synthesis checks (no Vivado or slang-capable Yosys on
+the development machine yet), Vivado simulator (xsim) runs (the flow is in the
+Makefile but has not been executed), and formal verification.
+
+## Quick start
+
+Requirements: Verilator 5.x (5.042 tested), Z3 (Verilator's solver for
+`randomize()`), Python 3, GNU Make. On macOS: `brew install verilator z3`.
+
+```bash
+make check-tools                                   # what is installed
+make sim TEST=axil_regbank_smoke_test              # build + run one test
+make sim TEST=axil_regbank_random_test SEED=7 CFG=dw64 WAVES=1
+make waves TEST=axil_regbank_random_test SEED=7 CFG=dw64 WAVES=1
+make regress LIST=axi/axi4_lite/regressions/axil_regbank.list
+make lint-all                                      # verilator -Wall on all RTL
+make mutate BLOCK=axil_regbank                     # do the tests catch injected bugs?
+make help
+```
+
+`SIM=xsim` selects the Vivado simulator (xvlog, xelab, xsim), following the
+flow of the `riscv-pipelined-cpu` project. It is untested so far.
+
+## Repository layout
+
+```
+docs/                     architecture, standards, verification, references, roadmap
+common/
+  rtl/                    generic synthesizable primitives (prim_*)      [empty so far]
+  assertions/             generic SVA (valid/ready handshake)
+  tb/                     reporting, coverage library, TB macros
+axi/
+  common/rtl/             axi_pkg (response and protection encodings)
+  axi4_lite/              rtl/ assertions/ tb/ tests/ regressions/ docs/
+  axi4/  axi4_stream/     planned
+verification/
+  agents/<protocol>/      reusable drivers, monitors, transactions, TB interfaces
+  assertions/<protocol>/  reusable protocol checkers (bindable)
+  coverage/<protocol>/    reusable protocol coverage
+  scoreboards/            generic comparators                            [empty so far]
+jtag/ ethernet/ usb/ pcie/ sata/ nvme/ hdmi/   planned families (README only)
+scripts/                  regression, coverage merge, mutation testing, tool check
+reports/                  verification reports; regression outputs (git-ignored)
+```
+
+Every IP family follows the same internal layout; see
+[docs/architecture.md](docs/architecture.md).
+
+## Interface taxonomy
+
+The suite distinguishes physical interfaces, protocols, and form factors.
+Only digital protocol logic is implemented in RTL; each family documents
+where it stops and a PHY, transceiver, or SerDes takes over.
+
+| Name | Kind | In this suite |
+|---|---|---|
+| AXI4, AXI4-Lite, AXI4-Stream | On-chip bus protocols | Full implementation |
+| JTAG (IEEE 1149.1) | Test access port + protocol | TAP controller, boundary scan, debug access |
+| Ethernet | MAC (protocol) over a PHY | MAC to a MII/GMII/RGMII-class PHY interface |
+| USB 2.0 / 3.x | Protocol over a PHY | Link/protocol layers to UTMI+/ULPI or PIPE |
+| PCIe | Layered protocol over SerDes | Transaction/data-link layers to PIPE or vendor hard IP |
+| SATA | Layered protocol over SerDes | Link/transport layers to PIPE or vendor transceivers |
+| NVMe | Protocol carried over PCIe | Controller logic on top of a PCIe endpoint |
+| M.2 | Form factor (connector and card) | Not RTL; noted for NVMe/SATA context only |
+| HDMI | Video link (TMDS) | TMDS encode/decode, framing; serialization by I/O SerDes |
+
+## Documentation
+
+- [docs/architecture.md](docs/architecture.md): structure, layering, build system, PHY boundary
+- [docs/coding_standards.md](docs/coding_standards.md): naming, clocks/resets, RTL and TB rules
+- [docs/verification_strategy.md](docs/verification_strategy.md): methodology, pass criteria, simulator notes
+- [docs/protocol_references.md](docs/protocol_references.md): specifications and revisions
+- [docs/roadmap.md](docs/roadmap.md): phases and milestones
+- [CONTRIBUTING.md](CONTRIBUTING.md): adding a block, definition of done
+
+## License
+
+MIT; see [LICENSE](LICENSE).
