@@ -16,7 +16,7 @@ axi/
 | Block | Protocol | Role | Status |
 |---|---|---|---|
 | [`axil_regbank`](axi4_lite/docs/axil_regbank.md) | AXI4-Lite | Subordinate: register bank | Verified (Verilator) |
-| `axil_manager` (name to confirm) | AXI4-Lite | Manager: simple request/response port to AXI4-Lite | Milestone 1.2 |
+| `axil_manager` (name to confirm) | AXI4-Lite | Manager: simple request/response port to AXI4-Lite | Milestone 1.2, paused (PCIe taken first) |
 | `axil_demux`, `axil_mux`, `axil_xbar` | AXI4-Lite | Interconnect | Milestone 1.3 |
 | `axi_ram` | AXI4 | Subordinate: memory with IDs, then bursts | Milestones 1.4, 1.5 |
 | `axi_demux`, `axi_mux`, `axi_xbar` | AXI4 | Interconnect with ID-based ordering | Milestone 1.6 |
@@ -55,7 +55,8 @@ Reusable pieces live in `verification/` and grow with the milestones.
 
 ## Milestone plan
 
-**1.2: AXI4-Lite manager.** A synthesizable manager that turns a simple
+**1.2: AXI4-Lite manager.** *Paused before any code was written; the AXI
+family resumes here.* A synthesizable manager that turns a simple
 request port (valid/ready, address, write flag, data, strobes, PROT) into
 AXI4-Lite transactions and returns responses in order, with a configurable
 number of outstanding transactions. Verification adds a subordinate

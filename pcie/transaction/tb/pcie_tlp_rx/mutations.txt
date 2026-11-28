@@ -1,0 +1,107 @@
+# pcie_tlp_rx mutants: realistic RTL bugs the tests must detect.
+# Run with: make mutate BLOCK=pcie_tlp_rx   (format: scripts/run_mutations.py)
+
+[M01] Max_Payload_Size limit one DW too large
+file: pcie/transaction/rtl/pcie_tlp_rx.sv
+- assign mps_dw   = 11'd32 << mps_enc;
++ assign mps_dw   = (11'd32 << mps_enc) + 11'd1;
+
+[M02] Reserved Max_Payload_Size encodings not mapped to 4096 bytes
+file: pcie/transaction/rtl/pcie_tlp_rx.sv
+- assign mps_enc  = (cfg_max_payload_i > 3'd5) ? 3'd5 : cfg_max_payload_i;
++ assign mps_enc  = cfg_max_payload_i;
+
+[M03] 4-KB check flags a request that ends exactly at the boundary
+file: pcie/transaction/rtl/pcie_tlp_rx.sv
+- assign kb_err = is_mem && ((12'(addr_lo[11:2]) + 12'(len_dw)) > 12'd1024);
++ assign kb_err = is_mem && ((12'(addr_lo[11:2]) + 12'(len_dw)) >= 12'd1024);
+
+[M04] Address taken from DW2 for 4-DW headers (64-bit address low half is DW3)
+file: pcie/transaction/rtl/pcie_tlp_rx.sv
+- assign addr_lo  = hdr4 ? hdr_now[3] : hdr_now[2];
++ assign addr_lo  = hdr_now[2];
+
+[M05] Header DW3 not cleared for 3-DW headers (payload leaks into the sideband)
+file: pcie/transaction/rtl/pcie_tlp_rx.sv
+- if (!dw0.fmt[2] && !dw0.fmt[0]) hdr_out[3] = '0;
++ if (1'b0) hdr_out[3] = '0;
+
+[M06] Input accepted during the flush cycle
+file: pcie/transaction/rtl/pcie_tlp_rx.sv
+- assign s_tlp_tready = (fifo_cnt_q != 2'd2) && !flush_q;
++ assign s_tlp_tready = (fifo_cnt_q != 2'd2);
+
+[M07] TLP Digest not counted in the expected TLP size
+file: pcie/transaction/rtl/pcie_tlp_rx.sv
+- assign exp_total = (hdr4 ? 12'd4 : 12'd3) + {1'b0, lp} + {11'd0, dw0.td};
++ assign exp_total = (hdr4 ? 12'd4 : 12'd3) + {1'b0, lp};
+
+[M08] Realignment uses the start lane directly (wrong when the payload starts in lane 0)
+file: pcie/transaction/rtl/pcie_tlp_rx.sv
+- beat_data[i] = beat_keep[i] ? cat[i + 32'(off_sel)] : '0;
++ beat_data[i] = beat_keep[i] ? cat[i + 32'(s_lane)] : '0;
+
+[M09] Final payload beat emitted before the input TLP ends (no hold register)
+file: pcie/transaction/rtl/pcie_tlp_rx.sv
+- assign to_hold     = form && (rem_after == '0) && !s_tlp_tlast;
++ assign to_hold     = 1'b0;
+
+[M10] Truncated TLP reported as a Length mismatch
+file: pcie/transaction/rtl/pcie_tlp_rx.sv
+- else if (truncated)                    err_fin = pcie_pkg::TLP_ERR_TRUNCATED;
++ else if (1'b0)                         err_fin = pcie_pkg::TLP_ERR_TRUNCATED;
+
+[M11] No exception for QW-aligned 2-DW memory requests with non-contiguous byte enables
+file: pcie/transaction/rtl/pcie_tlp_rx.sv
+- end else if (!(is_mem && len_dw == 11'd2 && !addr_lo[2])) begin
++ end else begin
+
+[M12] Length-1 request with non-zero Last DW BE accepted
+file: pcie/transaction/rtl/pcie_tlp_rx.sv
+- be_err = (dw1.last_be != '0);
++ be_err = 1'b0;
+
+[M13] AT field not checked on IO and Configuration requests
+file: pcie/transaction/rtl/pcie_tlp_rx.sv
+- assign io_cfg_err = is_iocfg && (dw0.tc != '0 || dw0.attr != '0 || dw0.at != '0 ||
++ assign io_cfg_err = is_iocfg && (dw0.tc != '0 || dw0.attr != '0 ||
+
+[M14] Message decode checks only Type[4]
+file: pcie/transaction/rtl/pcie_tlp_rx.sv
+- else if (tlp_type[4:3] == pcie_pkg::TYPE_MSG_HI)    k = pcie_pkg::TLP_MSG;
++ else if (tlp_type[4])                              k = pcie_pkg::TLP_MSG;
+
+[M15] Flush cycle started when the last beat has no payload past the start lane
+file: pcie/transaction/rtl/pcie_tlp_rx.sv
+- (rem_after != '0) && (kcnt > s_lane);
++ (rem_after != '0) && (kcnt >= s_lane);
+
+[M16] Flush beat written while the output buffer is full
+file: pcie/transaction/rtl/pcie_tlp_rx.sv
+- assign push_flush  = flush_q && (fifo_cnt_q != 2'd2);
++ assign push_flush  = flush_q;
+
+[M17] Header DWs not yet received keep the previous TLP's values
+file: pcie/transaction/rtl/pcie_tlp_rx.sv
+- end else if (in_fire && beat_q == '0) begin
++ end else if (1'b0) begin
+
+[M18] Flush beat takes the error code of the following input beat
+file: pcie/transaction/rtl/pcie_tlp_rx.sv
+- push_entry.err  = err_fin_q;
++ push_entry.err  = err_fin;
+
+[M19] Pending flush dropped when the output buffer is full
+file: pcie/transaction/rtl/pcie_tlp_rx.sv
+- end else if (push_flush) begin
++ end else begin
+
+[M20] Max_Payload_Size check applied to TLPs without data
+file: pcie/transaction/rtl/pcie_tlp_rx.sv
+- assign mps_err    = fmt_ok && has_data && (len_dw > mps_dw);
++ assign mps_err    = fmt_ok && (len_dw > mps_dw);
+
+[M21] Input beat counter wraps instead of saturating
+file: pcie/transaction/rtl/pcie_tlp_rx.sv
+- else if (beat_q != '1)    beat_q <= beat_q + 1'b1;
++ else                      beat_q <= beat_q + 1'b1;

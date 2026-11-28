@@ -10,7 +10,8 @@
 #
 # Each block/configuration is compiled once and every test runs from that
 # build (+TEST=<name>). Results go to reports/regressions/<timestamp>_<list>/:
-#     <test>_<cfg>_s<seed>/sim.log     simulator output
+#     <test>_<cfg>_s<seed>/sim.log     simulator output (written by make run)
+#     <test>_<cfg>_s<seed>/run.log     full make run output, checked for pass/fail
 #     <test>_<cfg>_s<seed>/func_cov.csv functional coverage of that run
 #     build_<block>_<cfg>.log          build output
 #     summary.txt                      one line per run plus totals
@@ -118,7 +119,8 @@ for run in "${RUNS[@]}"; do
 
     run_dir="${RESULTS_DIR}/${test}_${cfg}_s${seed}"
     mkdir -p "$run_dir"
-    sim_log="${run_dir}/sim.log"
+    # Not sim.log: make run tees the simulator output there itself.
+    sim_log="${run_dir}/run.log"
     printf "%-44s %-8s %-10s " "$test" "$cfg" "s$seed"
 
     if [[ "$BUILT_OK" != *" $key "* ]]; then
@@ -188,7 +190,7 @@ echo "PASS: ${PASS_COUNT}"
 echo "FAIL: ${FAIL_COUNT}"
 if [[ -f "${RESULTS_DIR}/func_cov_merged.txt" ]]; then
     echo ""
-    grep -E "^(Merged|  [a-z_]+ +[0-9.]+%)" "${RESULTS_DIR}/func_cov_merged.txt" | head -20
+    grep -E "^(Merged|  [a-z0-9_]+ +[0-9.]+%)" "${RESULTS_DIR}/func_cov_merged.txt" | head -40
 fi
 if [[ -f "${RESULTS_DIR}/sva_covers.txt" ]]; then
     echo ""

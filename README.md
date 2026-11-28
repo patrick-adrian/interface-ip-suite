@@ -4,8 +4,8 @@ Synthesizable SystemVerilog (IEEE 1800-2017) interface IP with class-based,
 self-checking verification. Each core is built, tested, and documented on its
 own; cores share only small, generic packages.
 
-The suite is developed incrementally. **AXI is the first family, not the whole
-project**; see [docs/roadmap.md](docs/roadmap.md).
+The suite is developed incrementally. **AXI was the first family, not the whole
+project**, and PCIe is now under way; see [docs/roadmap.md](docs/roadmap.md).
 
 ## Status
 
@@ -16,9 +16,11 @@ mutation list (see [docs/verification_strategy.md](docs/verification_strategy.md
 | Block | Family | Description | Status |
 |---|---|---|---|
 | `axil_regbank` | AXI4-Lite | Subordinate with `NUM_REGS` registers, per-bit RW/RO | Verified in Verilator (see [report](reports/axil_regbank.md)) |
-| AXI4-Lite manager, interconnect | AXI4-Lite | | Planned, next |
+| `pcie_tlp_rx` | PCIe | Receive TLP parser: decode, Malformed TLP checks, payload realignment | Verified in Verilator (see [report](reports/pcie_tlp_rx.md)); specification document not obtained |
+| `pcie_tlp_tx` | PCIe | TLP formatter | Planned, next |
+| AXI4-Lite manager, interconnect | AXI4-Lite | | Paused (manager was next) |
 | AXI4, AXI4-Stream | AXI | | Planned |
-| JTAG, Ethernet MAC, USB, PCIe, SATA/NVMe, HDMI | | | Planned, see roadmap |
+| JTAG, Ethernet MAC, USB, SATA/NVMe, HDMI | | | Planned, see roadmap |
 
 Not yet done anywhere: synthesis checks (no Vivado or slang-capable Yosys on
 the development machine yet), Vivado simulator (xsim) runs (the flow is in the
@@ -35,6 +37,8 @@ make sim TEST=axil_regbank_smoke_test              # build + run one test
 make sim TEST=axil_regbank_random_test SEED=7 CFG=dw64 WAVES=1
 make waves TEST=axil_regbank_random_test SEED=7 CFG=dw64 WAVES=1
 make regress LIST=axi/axi4_lite/regressions/axil_regbank.list
+make sim TEST=pcie_tlp_rx_random_test CFG=dw256    # PCIe TLP parser, 256-bit stream
+make regress-all                                   # every regression list
 make lint-all                                      # verilator -Wall on all RTL
 make mutate BLOCK=axil_regbank                     # do the tests catch injected bugs?
 make help
@@ -55,12 +59,15 @@ axi/
   common/rtl/             axi_pkg (response and protection encodings)
   axi4_lite/              rtl/ assertions/ tb/ tests/ regressions/ docs/
   axi4/  axi4_stream/     planned
+pcie/
+  common/rtl/             pcie_pkg (TLP header layouts, encodings, kinds, error codes)
+  transaction/            rtl/ assertions/ tb/ tests/ regressions/ docs/
 verification/
   agents/<protocol>/      reusable drivers, monitors, transactions, TB interfaces
   assertions/<protocol>/  reusable protocol checkers (bindable)
   coverage/<protocol>/    reusable protocol coverage
   scoreboards/            generic comparators                            [empty so far]
-jtag/ ethernet/ usb/ pcie/ sata/ nvme/ hdmi/   planned families (README only)
+jtag/ ethernet/ usb/ sata/ nvme/ hdmi/   planned families (README only)
 scripts/                  regression, coverage merge, mutation testing, tool check
 reports/                  verification reports; regression outputs (git-ignored)
 web/                      static catalog site

@@ -1,0 +1,49 @@
+# pcie_tlp_rx regression
+#   <test> [CFG=<cfg>] [SEED=<n>|random] [SEEDS=<n>,...] [+PLUSARG=value ...]
+# Configurations (pcie/transaction/tb/pcie_tlp_rx/block.mk):
+#   default  DATA_W=64  (2 DW lanes), CHECK_OPTIONAL=1
+#   dw128    DATA_W=128 (4 DW lanes), CHECK_OPTIONAL=1
+#   dw256    DATA_W=256 (8 DW lanes), CHECK_OPTIONAL=1
+#   nochk    DATA_W=64,               CHECK_OPTIONAL=0
+
+# Directed, default configuration
+pcie_tlp_rx_smoke_test
+pcie_tlp_rx_kinds_test
+pcie_tlp_rx_align_test
+pcie_tlp_rx_malformed_test
+pcie_tlp_rx_optional_test
+pcie_tlp_rx_mps_test
+pcie_tlp_rx_backpressure_test
+pcie_tlp_rx_throughput_test
+pcie_tlp_rx_reset_test
+
+# Random, several seeds
+pcie_tlp_rx_random_test             SEEDS=1,2,3
+
+# 128-bit stream
+pcie_tlp_rx_smoke_test              CFG=dw128
+pcie_tlp_rx_align_test              CFG=dw128
+pcie_tlp_rx_malformed_test          CFG=dw128
+pcie_tlp_rx_optional_test           CFG=dw128
+pcie_tlp_rx_mps_test                CFG=dw128
+pcie_tlp_rx_backpressure_test       CFG=dw128
+pcie_tlp_rx_throughput_test         CFG=dw128
+pcie_tlp_rx_reset_test              CFG=dw128
+pcie_tlp_rx_random_test             CFG=dw128 SEEDS=4,5
+
+# 256-bit stream
+pcie_tlp_rx_smoke_test              CFG=dw256
+pcie_tlp_rx_align_test              CFG=dw256
+pcie_tlp_rx_malformed_test          CFG=dw256
+pcie_tlp_rx_optional_test           CFG=dw256
+pcie_tlp_rx_mps_test                CFG=dw256
+pcie_tlp_rx_backpressure_test       CFG=dw256
+pcie_tlp_rx_throughput_test         CFG=dw256
+pcie_tlp_rx_reset_test              CFG=dw256
+pcie_tlp_rx_random_test             CFG=dw256 SEEDS=6,7
+
+# Optional checks disabled
+pcie_tlp_rx_kinds_test              CFG=nochk
+pcie_tlp_rx_malformed_test          CFG=nochk
+pcie_tlp_rx_optional_test           CFG=nochk
+pcie_tlp_rx_random_test             CFG=nochk SEEDS=8,9

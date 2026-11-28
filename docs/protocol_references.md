@@ -73,11 +73,41 @@ From IHI 0022 Issue H.c, as applied by `axil_regbank` and
 
 | Document | Revision | Access | Notes |
 |---|---|---|---|
-| PCI Express Base Specification (PCI-SIG) | to pin; initial scope expected to be Gen1/Gen2 | members | TLP/DLLP, LTSSM |
+| PCI Express Base Specification (PCI-SIG) | **Revision 3.0** (pinned at Phase 5 start) | members; **not obtained** | Transaction layer (TLP); later DLLP, LTSSM |
 | PCI Express M.2 Specification (PCI-SIG) | reference only | members | Form factor; no RTL |
 | Serial ATA specification (SATA-IO) | to pin | members | Link/transport layers, OOB |
 | Serial ATA AHCI specification (Intel) | 1.3.1 (to confirm) | public | If an AHCI host controller is built |
 | NVM Express Base Specification + NVMe over PCIe Transport Specification | to pin (2.x) | public (nvmexpress.org) | NVMe controller |
+
+Revision 3.0 was chosen because its transaction layer covers the TLP kinds
+needed by an endpoint (including AtomicOps and TLP Prefixes) while Gen1 to
+Gen3 links remain the common FPGA hard IP targets; later revisions add
+fields (for example 10-bit tags in DW0 bits 23 and 19, which are Reserved in
+3.0) whose support is not claimed.
+
+**The PCIe Base Specification is members-only and a copy has not been
+obtained**, an exception to the rule at the top of this page. Rule citations
+below are section titles from the publicly known structure of Revision 3.0.
+They have not been checked against the document, and no compliance with the
+specification is claimed until they are.
+
+### PCIe rules used so far
+
+From Revision 3.0, "Transaction Layer Specification", as applied by
+`pcie_tlp_rx`:
+
+| Rule | Spec section (title) | Where checked |
+|---|---|---|
+| Fmt and Type encodings; Fmt 100b is a TLP Prefix; 101b to 111b reserved; Length 0 means 1024 DW | "Common Packet Header Fields" | `pcie_pkg`; `pcie_tlp_rx` decode; testbench `kinds` test against an independent table |
+| Undefined Fmt/Type values make a Malformed TLP; reserved fields are not checked by receivers | "Handling of Received TLPs" | Error code 2; reserved DW0 bits set in the `optional` test |
+| For TLPs with data, Length must match the payload size; receivers must check (Malformed TLP) | "TLPs with Data Payloads - Rules" | Error codes 3 and 5 |
+| Payload must not exceed Max_Payload_Size; receivers must check (Malformed TLP) | "TLPs with Data Payloads - Rules" | Error code 4 |
+| TD set means a TLP Digest is present; a TD value that does not match the TLP size is a Malformed TLP; receivers without ECRC support ignore the digest | "TLP Digest Rules" | Error code 5; digest stripped, not checked |
+| I/O and Configuration Requests: TC, Attr[1:0], AT = 0, Length = 1, Last DW BE = 0; optional, independently, reserved bits not checked | "Memory, I/O, and Configuration Request Rules" | Error code 6 (`CHECK_OPTIONAL`) |
+| Byte enable rules for Length 1 and > 1; contiguity; QW-aligned 2-DW exception; optional | "First/Last DW Byte Enables Rules" | Error code 7 (`CHECK_OPTIONAL`) |
+| Memory Requests must not cross a 4-KB boundary; optional check | "Memory, I/O, and Configuration Request Rules" | Error code 8 (`CHECK_OPTIONAL`) |
+| Max_Payload_Size encodings 000b to 101b (128 to 4096 bytes); 110b and 111b reserved | "Device Control Register" (in "PCI Express Capability Structure") | `cfg_max_payload_i` decode |
+| Message routing in Type[2:0] (Msg, MsgD) | "Message Request Rules" | Decode only (`TLP_MSG`, `TLP_MSGD`) |
 
 ## HDMI (Phase 7)
 
