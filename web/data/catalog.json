@@ -3,7 +3,7 @@
     "brand": "interface ip",
     "name": "interface ip",
     "tagline": "Synthesizable interface IP, verified block by block.",
-    "lede": "AXI first, then JTAG, Ethernet, USB, PCIe, storage, and HDMI - each core ships with RTL, a verification report, and a handshake animation."
+    "lede": "AXI first, PCIe now under way, then JTAG, Ethernet, USB, storage, and HDMI - each core ships with RTL, a verification report, and block / handshake animations."
   },
   "families": [
     {
@@ -16,7 +16,7 @@
       "id": "io",
       "label": "I/O & link",
       "sourceLabel": "Source",
-      "sourceHint": "PHY-bound digital protocol logic once each family lands."
+      "sourceHint": "RTL, SVA, VIP, testbench, and tests - digital protocol logic up to a documented PHY boundary."
     }
   ],
   "components": [
@@ -79,8 +79,8 @@
       "id": "axil-manager",
       "family": "axi",
       "name": "AXI4-Lite manager",
-      "status": "planned",
-      "summary": "Command interface to AXI4-Lite with outstanding transactions - next milestone after the regbank."
+      "status": "paused",
+      "summary": "Command interface to AXI4-Lite with outstanding transactions - paused before any code while PCIe goes first; the AXI family resumes here."
     },
     {
       "id": "axil-xbar",
@@ -104,6 +104,77 @@
       "summary": "Register slice, FIFO, width converter, mux and broadcast."
     },
     {
+      "id": "pcie-tlp-rx",
+      "family": "io",
+      "name": "PCIe TLP receive parser",
+      "status": "active",
+      "summary": "pcie_tlp_rx: decodes TLPs from a 64/128/256-bit stream, applies the Malformed TLP checks, and forwards payload realigned to lane 0 with the header as sideband. Verified in Verilator against PCIe Base Spec Revision 3.0 rules cited by section title (spec document not obtained).",
+      "sources": [
+        { "path": "rtl/pcie_tlp_rx.sv", "label": "RTL · pcie_tlp_rx.sv" },
+        { "path": "rtl/pcie_pkg.sv", "label": "RTL · pcie_pkg.sv" },
+        { "path": "rtl/pcie_tlp_rx_sva.sv", "label": "SVA · pcie_tlp_rx_sva.sv" },
+        { "path": "rtl/pcie_tlp_rx_bind.sv", "label": "SVA · pcie_tlp_rx_bind.sv" },
+        { "path": "rtl/pcie_tlp_stream_checker.sv", "label": "SVA · pcie_tlp_stream_checker.sv" },
+        { "path": "verif/ip_tb_pkg.sv", "label": "Common · ip_tb_pkg.sv" },
+        { "path": "verif/ip_report.svh", "label": "Common · ip_report.svh" },
+        { "path": "verif/ip_coverage.svh", "label": "Common · ip_coverage.svh" },
+        { "path": "verif/ip_tb_macros.svh", "label": "Common · ip_tb_macros.svh" },
+        { "path": "verif/pcie_tlp_vip_pkg.sv", "label": "VIP · pcie_tlp_vip_pkg.sv" },
+        { "path": "verif/pcie_tlp_tb_if.sv", "label": "VIP · pcie_tlp_tb_if.sv" },
+        { "path": "verif/pcie_tlp_cfg.svh", "label": "VIP · pcie_tlp_cfg.svh" },
+        { "path": "verif/pcie_tlp_txn.svh", "label": "VIP · pcie_tlp_txn.svh" },
+        { "path": "verif/pcie_tlp_pkt.svh", "label": "VIP · pcie_tlp_pkt.svh" },
+        { "path": "verif/pcie_tlp_src_driver.svh", "label": "VIP · pcie_tlp_src_driver.svh" },
+        { "path": "verif/pcie_tlp_monitor.svh", "label": "VIP · pcie_tlp_monitor.svh" },
+        { "path": "verif/pcie_tlp_cov.svh", "label": "VIP · pcie_tlp_cov.svh" },
+        { "path": "verif/tb_pcie_tlp_rx.sv", "label": "TB · tb_pcie_tlp_rx.sv" },
+        { "path": "verif/pcie_tlp_rx_tb_pkg.sv", "label": "TB · pcie_tlp_rx_tb_pkg.sv" },
+        { "path": "verif/pcie_tlp_rx_tb_cfg_pkg.sv", "label": "TB · pcie_tlp_rx_tb_cfg_pkg.sv" },
+        { "path": "verif/pcie_tlp_rx_out_if.sv", "label": "TB · pcie_tlp_rx_out_if.sv" },
+        { "path": "verif/pcie_tlp_rx_env.svh", "label": "TB · pcie_tlp_rx_env.svh" },
+        { "path": "verif/pcie_tlp_rx_model.svh", "label": "TB · pcie_tlp_rx_model.svh" },
+        { "path": "verif/pcie_tlp_rx_scoreboard.svh", "label": "TB · pcie_tlp_rx_scoreboard.svh" },
+        { "path": "verif/pcie_tlp_rx_cov.svh", "label": "TB · pcie_tlp_rx_cov.svh" },
+        { "path": "verif/pcie_tlp_rx_out.svh", "label": "TB · pcie_tlp_rx_out.svh" },
+        { "path": "verif/pcie_tlp_rx_out_monitor.svh", "label": "TB · pcie_tlp_rx_out_monitor.svh" },
+        { "path": "verif/pcie_tlp_rx_sink.svh", "label": "TB · pcie_tlp_rx_sink.svh" },
+        { "path": "verif/pcie_tlp_rx_base_test.svh", "label": "TB · pcie_tlp_rx_base_test.svh" },
+        { "path": "verif/pcie_tlp_rx_test_factory.svh", "label": "TB · pcie_tlp_rx_test_factory.svh" },
+        { "path": "verif/pcie_tlp_rx_smoke_test.svh", "label": "Test · smoke" },
+        { "path": "verif/pcie_tlp_rx_kinds_test.svh", "label": "Test · kinds" },
+        { "path": "verif/pcie_tlp_rx_align_test.svh", "label": "Test · align" },
+        { "path": "verif/pcie_tlp_rx_malformed_test.svh", "label": "Test · malformed" },
+        { "path": "verif/pcie_tlp_rx_optional_test.svh", "label": "Test · optional" },
+        { "path": "verif/pcie_tlp_rx_mps_test.svh", "label": "Test · mps" },
+        { "path": "verif/pcie_tlp_rx_backpressure_test.svh", "label": "Test · backpressure" },
+        { "path": "verif/pcie_tlp_rx_throughput_test.svh", "label": "Test · throughput" },
+        { "path": "verif/pcie_tlp_rx_reset_test.svh", "label": "Test · reset" },
+        { "path": "verif/pcie_tlp_rx_random_test.svh", "label": "Test · random" }
+      ],
+      "report": "reports/pcie_tlp_rx.md",
+      "animations": [
+        { "id": "pcie-rx-overview", "title": "Overview", "kind": "block" },
+        { "id": "pcie-rx-realign", "title": "Payload realign", "kind": "block" },
+        { "id": "pcie-rx-errors", "title": "Malformed TLP", "kind": "block" },
+        { "id": "pcie-rx-flush", "title": "Flush cycle", "kind": "wave" },
+        { "id": "pcie-rx-backpressure", "title": "Backpressure", "kind": "wave" }
+      ]
+    },
+    {
+      "id": "pcie-tlp-tx",
+      "family": "io",
+      "name": "PCIe TLP formatter",
+      "status": "planned",
+      "summary": "pcie_tlp_tx: header sideband plus a lane-0-aligned payload in, TLP stream out - next milestone, checked against the parser in loopback."
+    },
+    {
+      "id": "pcie-completer",
+      "family": "io",
+      "name": "PCIe completer & config space",
+      "status": "planned",
+      "summary": "Request decode to a local bus, Completion generation, Type 0 configuration header and PCI Express Capability."
+    },
+    {
       "id": "jtag-tap",
       "family": "io",
       "name": "JTAG TAP",
@@ -123,13 +194,6 @@
       "name": "USB 2.0 / 3.x",
       "status": "planned",
       "summary": "Device protocol engine to UTMI+/ULPI or PIPE - stop at the documented PHY boundary."
-    },
-    {
-      "id": "pcie",
-      "family": "io",
-      "name": "PCIe",
-      "status": "planned",
-      "summary": "Transaction and data-link layers against a PIPE or vendor hard-IP boundary."
     },
     {
       "id": "nvme",

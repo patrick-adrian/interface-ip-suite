@@ -140,7 +140,7 @@ function renderComponentList() {
   const items = componentsInFamily(state.family);
   list.innerHTML = items
     .map((c) => {
-      const planned = c.status === "planned";
+      const planned = c.status !== "active";
       const current = state.activeComponent === c.id;
       return `<li class="${planned ? "planned" : ""}">
         <button type="button" data-id="${c.id}" ${current ? 'aria-current="true"' : ""}>
@@ -332,9 +332,10 @@ async function renderActiveComponent(id) {
   const sourceLabel = family.sourceLabel || "Source";
 
   if (component.status !== "active") {
+    const statusLabel = component.status === "paused" ? "Paused" : "Planned";
     detail.innerHTML = `
       <div class="detail-header">
-        <p class="eyebrow">Planned · ${family.label}</p>
+        <p class="eyebrow">${statusLabel} · ${family.label}</p>
         <h2>${component.name}</h2>
         <p>${component.summary}</p>
       </div>

@@ -1,5 +1,5 @@
 /**
- * Catalog animations: block dataflow diagrams and AXI handshake waves.
+ * Catalog animations: block dataflow diagrams and handshake waves.
  */
 
 const WAVE_SCENARIOS = {
@@ -83,15 +83,56 @@ const WAVE_SCENARIOS = {
       { cycle: 6, label: "2nd B" },
     ],
   },
+  "pcie-rx-flush": {
+    title: "Flush cycle",
+    blurb:
+      "64-bit stream. TLP A is a 3-DW MWr with 3 payload DWs: its last payload DW needs one extra output beat, so s_tready drops for one flush cycle. TLP B is a 4-DW MRd and leaves as one empty beat.",
+    cycles: 8,
+    signals: [
+      { name: "s_tvalid", values: [1, 1, 1, 1, 1, 1, 0, 0] },
+      { name: "s_tready", values: [1, 1, 1, 0, 1, 1, 1, 1] },
+      { name: "s_tlast", values: [0, 0, 1, 0, 0, 1, 0, 0] },
+      { name: "flush", values: [0, 0, 0, 1, 0, 0, 0, 0], accent: true },
+      { name: "m_tvalid", values: [0, 0, 0, 1, 1, 0, 1, 0] },
+      { name: "m_tready", values: [1, 1, 1, 1, 1, 1, 1, 1] },
+      { name: "m_tlast", values: [0, 0, 0, 0, 1, 0, 1, 0] },
+    ],
+    markers: [
+      { cycle: 2, label: "A last in" },
+      { cycle: 3, label: "flush" },
+      { cycle: 4, label: "A last out" },
+      { cycle: 6, label: "B empty" },
+    ],
+  },
+  "pcie-rx-backpressure": {
+    title: "Backpressure",
+    blurb:
+      "m_tready low: the two-entry output buffer fills, then s_tready drops until the consumer drains it. 4-DW MWr with 8 payload DWs on a 64-bit stream.",
+    cycles: 10,
+    signals: [
+      { name: "s_tvalid", values: [1, 1, 1, 1, 1, 1, 1, 1, 1, 0] },
+      { name: "s_tready", values: [1, 1, 1, 1, 0, 0, 0, 1, 1, 1] },
+      { name: "s_tlast", values: [0, 0, 0, 0, 0, 0, 0, 0, 1, 0] },
+      { name: "m_tvalid", values: [0, 0, 0, 1, 1, 1, 1, 1, 1, 1] },
+      { name: "m_tready", values: [1, 1, 0, 0, 0, 0, 1, 1, 1, 1] },
+      { name: "m_tlast", values: [0, 0, 0, 0, 0, 0, 0, 0, 0, 1] },
+    ],
+    markers: [
+      { cycle: 2, label: "ready low" },
+      { cycle: 4, label: "full" },
+      { cycle: 6, label: "drain" },
+      { cycle: 9, label: "last" },
+    ],
+  },
 };
 
 /**
  * Layout: Manager (outside left) <-> axil_regbank shell (center) <-> HW (outside right).
  * Title band at top of the shell keeps the IP name clear of inner nodes.
  */
-const IP_SHELL = { x: 140, y: 36, w: 380, h: 268, label: "axil_regbank" };
+const AXIL_SHELL = { x: 140, y: 36, w: 380, h: 268, label: "axil_regbank", sub: "AXI4-Lite subordinate IP" };
 
-const BLOCK_NODES = {
+const AXIL_NODES = {
   mgr: { x: 12, y: 148, w: 100, h: 52, label: "AXI manager", outside: true },
   aw: { x: 160, y: 92, w: 64, h: 32, label: "AW" },
   w: { x: 160, y: 136, w: 64, h: 32, label: "W" },
@@ -103,7 +144,7 @@ const BLOCK_NODES = {
   hw: { x: 548, y: 148, w: 104, h: 52, label: "SoC / HW", outside: true },
 };
 
-const BLOCK_EDGES = [
+const AXIL_EDGES = [
   { id: "e-mgr-aw", d: "M112 160 C128 160, 140 108, 160 108" },
   { id: "e-mgr-w", d: "M112 168 L160 152" },
   { id: "e-mgr-ar", d: "M112 184 C128 184, 140 204, 160 204" },
@@ -117,6 +158,74 @@ const BLOCK_EDGES = [
   { id: "e-b-mgr", d: "M160 260 C112 260, 96 220, 62 186" },
   { id: "e-r-mgr", d: "M240 276 C160 288, 96 230, 62 186" },
 ];
+
+function axilExtra(activeNodes) {
+  if (!activeNodes.has("regs")) return "";
+  return `<g class="block-regs-slots">
+    <rect x="398" y="140" width="42" height="18" rx="3" class="slot" /><text x="419" y="153" text-anchor="middle" class="slot-t">RW</text>
+    <rect x="448" y="140" width="42" height="18" rx="3" class="slot" /><text x="469" y="153" text-anchor="middle" class="slot-t">RW</text>
+    <rect x="398" y="168" width="42" height="18" rx="3" class="slot mixed" /><text x="419" y="181" text-anchor="middle" class="slot-t">MIX</text>
+    <rect x="448" y="168" width="42" height="18" rx="3" class="slot ro" /><text x="469" y="181" text-anchor="middle" class="slot-t">RO</text>
+  </g>`;
+}
+
+/**
+ * Layout: link side (outside left) -> pcie_tlp_rx shell -> transaction-layer consumer (outside right).
+ * Top row is the header path, bottom row the payload path.
+ */
+const PCIE_RX_SHELL = { x: 140, y: 36, w: 380, h: 268, label: "pcie_tlp_rx", sub: "PCIe TLP receive parser" };
+
+const PCIE_RX_NODES = {
+  dll: { x: 12, y: 148, w: 104, h: 52, label: "DLL / hard IP", outside: true },
+  hdr: { x: 160, y: 88, w: 96, h: 34, label: "Header" },
+  decode: { x: 268, y: 88, w: 100, h: 34, label: "Fmt/Type" },
+  checks: { x: 380, y: 88, w: 124, h: 34, label: "Malformed checks" },
+  realign: { x: 160, y: 200, w: 96, h: 40, label: "Realign" },
+  hold: { x: 268, y: 200, w: 100, h: 40, label: "Hold / flush" },
+  fifo: { x: 396, y: 176, w: 108, h: 84, label: "Out buffer ×2", labelY: 18 },
+  out: { x: 548, y: 148, w: 108, h: 52, label: "TL consumer", outside: true },
+  mps: { x: 548, y: 52, w: 108, h: 40, label: "Max_Payload", outside: true },
+};
+
+const PCIE_RX_EDGES = [
+  { id: "e-in-hdr", d: "M116 166 C136 166, 140 105, 160 105" },
+  { id: "e-in-realign", d: "M116 184 C136 184, 140 220, 160 220" },
+  { id: "e-hdr-dec", d: "M256 105 L268 105" },
+  { id: "e-dec-chk", d: "M368 105 L380 105" },
+  { id: "e-mps-chk", d: "M548 72 C526 72, 524 105, 504 105" },
+  { id: "e-dec-realign", d: "M318 122 C318 166, 208 160, 208 200" },
+  { id: "e-realign-hold", d: "M256 220 L268 220" },
+  { id: "e-hold-fifo", d: "M368 220 L396 220" },
+  { id: "e-realign-fifo", d: "M208 240 C208 262, 370 262, 396 248" },
+  { id: "e-chk-fifo", d: "M450 122 L450 176" },
+  { id: "e-fifo-out", d: "M504 218 C526 218, 528 174, 548 174" },
+  { id: "e-stall", d: "M450 260 L450 312 L64 312 L64 200" },
+];
+
+function pcieRxExtra(activeNodes) {
+  if (!activeNodes.has("fifo")) return "";
+  return `<g class="block-regs-slots">
+    <rect x="410" y="204" width="80" height="18" rx="3" class="slot" /><text x="450" y="217" text-anchor="middle" class="slot-t">beat · sideband</text>
+    <rect x="410" y="230" width="80" height="18" rx="3" class="slot" /><text x="450" y="243" text-anchor="middle" class="slot-t">beat · sideband</text>
+  </g>`;
+}
+
+const DIAGRAMS = {
+  axil: {
+    shell: AXIL_SHELL,
+    nodes: AXIL_NODES,
+    edges: AXIL_EDGES,
+    warnNodes: ["b", "r", "decode"],
+    extra: axilExtra,
+  },
+  pcie_rx: {
+    shell: PCIE_RX_SHELL,
+    nodes: PCIE_RX_NODES,
+    edges: PCIE_RX_EDGES,
+    warnNodes: ["checks", "fifo", "out"],
+    extra: pcieRxExtra,
+  },
+};
 
 const BLOCK_SCENARIOS = {
   "block-overview": {
@@ -263,6 +372,126 @@ const BLOCK_SCENARIOS = {
       },
     ],
   },
+  "pcie-rx-overview": {
+    title: "Block overview",
+    diagram: "pcie_rx",
+    blurb:
+      "The dashed box is pcie_tlp_rx. TLPs arrive from the link side on the left; parsed TLPs leave for the transaction-layer consumer on the right.",
+    steps: [
+      {
+        label: "The IP",
+        caption:
+          "Inside pcie_tlp_rx: header capture, Fmt/Type decode, the Malformed TLP checks, payload realignment, and a two-entry output buffer.",
+        nodes: ["hdr", "decode", "checks", "realign", "hold", "fifo"],
+        edges: [],
+        highlightIp: true,
+      },
+      {
+        label: "Neighbors",
+        caption:
+          "A data-link layer or PCIe hard IP sends TLPs as a 64-, 128-, or 256-bit stream. The consumer receives the payload with the header as sideband. Max_Payload_Size comes from the Device Control register.",
+        nodes: ["dll", "out", "mps"],
+        edges: [],
+      },
+      {
+        label: "Header path",
+        caption:
+          "Header DWs are captured from the first beats, Fmt/Type decodes to one of 18 TLP kinds, and the size, Max_Payload_Size, and optional request-field checks run.",
+        nodes: ["dll", "hdr", "decode", "checks", "mps"],
+        edges: ["e-in-hdr", "e-hdr-dec", "e-dec-chk", "e-mps-chk"],
+      },
+      {
+        label: "Payload path",
+        caption:
+          "Payload DWs are realigned to lane 0 and written to the output buffer with the header, kind, and error code. The digest is stripped.",
+        nodes: ["dll", "decode", "realign", "hold", "fifo", "out"],
+        edges: ["e-in-realign", "e-dec-realign", "e-realign-fifo", "e-realign-hold", "e-hold-fifo", "e-chk-fifo", "e-fifo-out"],
+      },
+    ],
+  },
+  "pcie-rx-realign": {
+    title: "Payload realign",
+    diagram: "pcie_rx",
+    blurb:
+      "64-bit stream (2 DW lanes), 3-DW MWr with Length 3. The payload starts in lane 1, so each output beat takes lane 1 of one input beat and lane 0 of the next.",
+    steps: [
+      {
+        label: "Beat 0",
+        caption: "Beat 0 carries header DW0 and DW1.",
+        nodes: ["dll", "hdr"],
+        edges: ["e-in-hdr"],
+        lanes: ["in", "H0", "H1"],
+      },
+      {
+        label: "Beat 1",
+        caption:
+          "Beat 1 completes the header; Fmt/Type and Length are known. P0 sits in lane 1 and is kept until the next beat supplies the other half of its output beat.",
+        nodes: ["dll", "hdr", "decode", "realign"],
+        edges: ["e-in-hdr", "e-hdr-dec", "e-in-realign", "e-dec-realign"],
+        lanes: ["in", "H2", "P0"],
+      },
+      {
+        label: "Beat 2 (last)",
+        caption:
+          "Beat 2 ends the TLP. Lane 1 of the previous beat and lane 0 of this one form output beat {P0, P1}, valid the next cycle.",
+        nodes: ["dll", "realign", "fifo", "out"],
+        edges: ["e-in-realign", "e-realign-fifo", "e-fifo-out"],
+        lanes: ["in", "P1", "P2", "out", "P0", "P1"],
+      },
+      {
+        label: "Flush cycle",
+        caption:
+          "P2, in lane 1 of the last beat, needs one more output beat. s_tlp_tready drops for this one cycle while P2 leaves as the last beat with the final error code.",
+        nodes: ["dll", "realign", "hold", "fifo", "out"],
+        edges: ["e-realign-hold", "e-hold-fifo", "e-fifo-out", "e-stall"],
+        lanes: ["out", "P2", "last"],
+      },
+      {
+        label: "Hold register",
+        caption:
+          "When the last payload beat is complete before the TLP ends (for example a 4-DW header with a digest in the next beat), it waits in the hold register until tlast, because its error code depends on the TLP size.",
+        nodes: ["realign", "hold", "fifo"],
+        edges: ["e-realign-hold", "e-hold-fifo"],
+      },
+    ],
+  },
+  "pcie-rx-errors": {
+    title: "Malformed TLP",
+    diagram: "pcie_rx",
+    blurb:
+      "Cut-through: payload leaves before the TLP ends, so the verdict travels on the last output beat and the consumer discards a TLP that fails.",
+    steps: [
+      {
+        label: "Header",
+        caption:
+          "Fmt/Type and the header-only rules (Max_Payload_Size, and with CHECK_OPTIONAL the I/O, Configuration, byte-enable, and 4-KB rules) are evaluated as soon as the header is in.",
+        nodes: ["dll", "hdr", "decode", "checks", "mps"],
+        edges: ["e-in-hdr", "e-hdr-dec", "e-dec-chk", "e-mps-chk"],
+      },
+      {
+        label: "Cut-through",
+        caption: "Payload beats are forwarded while the TLP is still arriving; m_tlp_err is only meaningful on the last beat.",
+        nodes: ["dll", "realign", "fifo", "out"],
+        edges: ["e-in-realign", "e-realign-fifo", "e-fifo-out"],
+      },
+      {
+        label: "Last beat",
+        caption:
+          "At tlast the TLP size is known. Truncation, a Length or digest mismatch, or any other rule broken sets m_tlp_err on the last beat; the lowest error code wins.",
+        nodes: ["checks", "fifo", "out"],
+        edges: ["e-chk-fifo", "e-fifo-out"],
+        warn: true,
+      },
+      {
+        label: "Discard",
+        caption:
+          "The consumer drops the TLP and reports it as Malformed. A TLP Prefix or an undefined Fmt/Type arrives as a single empty beat with its error code.",
+        nodes: ["out"],
+        edges: [],
+        warn: true,
+      },
+    ],
+  },
 };
 
 const ROW_H = 28;
@@ -360,35 +589,57 @@ function signalSnapshot(scenario, cycle) {
     .join("");
 }
 
-function buildBlockSvg(step) {
+// Row of DW chips inside the bottom of the shell; "in"/"out" start a group.
+function laneChips(lanes, shell) {
+  if (!lanes?.length) return "";
+  let x = shell.x + 20;
+  const y = shell.y + shell.h - 32;
+  const parts = [];
+  for (const t of lanes) {
+    const tag = t === "in" || t === "out";
+    const w = tag ? 26 : Math.max(26, t.length * 6 + 12);
+    if (tag && parts.length) x += 10;
+    parts.push(
+      tag
+        ? `<text class="lane-tag" x="${x}" y="${y + 13}">${t}</text>`
+        : `<rect class="lane-chip" x="${x}" y="${y}" width="${w}" height="18" rx="3" /><text class="lane-chip-t" x="${x + w / 2}" y="${y + 13}" text-anchor="middle">${t}</text>`
+    );
+    x += w + 4;
+  }
+  return `<g class="block-lanes">${parts.join("")}</g>`;
+}
+
+function buildBlockSvg(step, diagram) {
+  const { shell, nodes: diagramNodes, edges: diagramEdges } = diagram;
   const activeNodes = new Set(step.nodes ?? []);
   const activeEdges = new Set(step.edges ?? []);
   const warn = Boolean(step.warn);
   const highlightIp = Boolean(step.highlightIp);
 
   const shellBody = `<g class="block-ip-shell${highlightIp ? " is-on" : ""}">
-    <rect x="${IP_SHELL.x}" y="${IP_SHELL.y}" width="${IP_SHELL.w}" height="${IP_SHELL.h}" rx="12" />
+    <rect x="${shell.x}" y="${shell.y}" width="${shell.w}" height="${shell.h}" rx="12" />
   </g>`;
 
   const shellLabel = `<g class="block-ip-chrome">
-    <rect class="block-ip-band" x="${IP_SHELL.x + 1}" y="${IP_SHELL.y + 1}" width="${IP_SHELL.w - 2}" height="42" rx="11" />
-    <text class="block-ip-label" x="${IP_SHELL.x + 14}" y="${IP_SHELL.y + 19}">${IP_SHELL.label}</text>
-    <text class="block-ip-sub" x="${IP_SHELL.x + 14}" y="${IP_SHELL.y + 35}">AXI4-Lite subordinate IP</text>
+    <rect class="block-ip-band" x="${shell.x + 1}" y="${shell.y + 1}" width="${shell.w - 2}" height="42" rx="11" />
+    <text class="block-ip-label" x="${shell.x + 14}" y="${shell.y + 19}">${shell.label}</text>
+    <text class="block-ip-sub" x="${shell.x + 14}" y="${shell.y + 35}">${shell.sub}</text>
   </g>`;
 
-  const edges = BLOCK_EDGES.map((e) => {
-    const on = activeEdges.has(e.id);
-    return `<path class="block-edge${on ? " is-on" : ""}${warn && on ? " is-warn" : ""}" d="${e.d}" data-edge="${e.id}" />`;
-  }).join("");
+  const edges = diagramEdges
+    .map((e) => {
+      const on = activeEdges.has(e.id);
+      return `<path class="block-edge${on ? " is-on" : ""}${warn && on ? " is-warn" : ""}" d="${e.d}" data-edge="${e.id}" />`;
+    })
+    .join("");
 
-  const nodes = Object.entries(BLOCK_NODES)
+  const nodes = Object.entries(diagramNodes)
     .map(([id, n]) => {
       const on = activeNodes.has(id);
       const cx = n.x + n.w / 2;
       const ty = n.labelY != null ? n.y + n.labelY : n.y + n.h / 2 + 4;
       const outside = n.outside ? " is-outside" : "";
-      const warnCls =
-        warn && on && (id === "b" || id === "r" || id === "decode") ? " is-warn" : "";
+      const warnCls = warn && on && diagram.warnNodes.includes(id) ? " is-warn" : "";
       return `<g class="block-node${on ? " is-on" : ""}${outside}${warnCls}" data-node="${id}">
         <rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="8" />
         <text x="${cx}" y="${ty}" text-anchor="middle">${n.label}</text>
@@ -396,21 +647,13 @@ function buildBlockSvg(step) {
     })
     .join("");
 
-  const regsExtra = activeNodes.has("regs")
-    ? `<g class="block-regs-slots">
-        <rect x="398" y="140" width="42" height="18" rx="3" class="slot" /><text x="419" y="153" text-anchor="middle" class="slot-t">RW</text>
-        <rect x="448" y="140" width="42" height="18" rx="3" class="slot" /><text x="469" y="153" text-anchor="middle" class="slot-t">RW</text>
-        <rect x="398" y="168" width="42" height="18" rx="3" class="slot mixed" /><text x="419" y="181" text-anchor="middle" class="slot-t">MIX</text>
-        <rect x="448" y="168" width="42" height="18" rx="3" class="slot ro" /><text x="469" y="181" text-anchor="middle" class="slot-t">RO</text>
-      </g>`
-    : "";
-
-  return `<svg class="block-svg" viewBox="0 0 668 320" role="img" aria-label="${step.label}: axil_regbank block diagram">
+  return `<svg class="block-svg" viewBox="0 0 668 320" role="img" aria-label="${step.label}: ${shell.label} block diagram">
     <text class="block-title" x="12" y="22">${step.label}</text>
     ${shellBody}
     ${edges}
     ${nodes}
-    ${regsExtra}
+    ${diagram.extra(activeNodes)}
+    ${laneChips(step.lanes, shell)}
     ${shellLabel}
   </svg>`;
 }
@@ -506,6 +749,7 @@ function mountBlockAnimation(root, scenarioId) {
     return () => {};
   }
 
+  const diagram = DIAGRAMS[scenario.diagram ?? "axil"];
   let step = 0;
   let playing = true;
   let timer = null;
@@ -536,7 +780,7 @@ function mountBlockAnimation(root, scenarioId) {
 
   function paint() {
     const s = scenario.steps[step];
-    frame.innerHTML = buildBlockSvg(s);
+    frame.innerHTML = buildBlockSvg(s, diagram);
     caption.textContent = s.caption;
     stepEl.textContent = String(step + 1);
     stepsList.querySelectorAll("li").forEach((li) => {

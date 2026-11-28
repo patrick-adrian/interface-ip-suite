@@ -12,12 +12,12 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/geist-mono@5.2.5/400.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/geist-mono@5.2.5/500.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/geist-mono@5.2.5/700.css" />
-    <link rel="stylesheet" href="css/site.css?v=8" />
+    <link rel="stylesheet" href="css/site.css?v=9" />
     <script src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.11.1/build/highlight.min.js"></script>
     <script src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.11.1/build/languages/verilog.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/marked@15.0.7/marked.min.js"></script>
-    <script src="js/animations.js?v=8" type="module"></script>
-    <script src="js/app.js?v=8" type="module" defer></script>
+    <script src="js/animations.js?v=9" type="module"></script>
+    <script src="js/app.js?v=9" type="module" defer></script>
   </head>
   <body>
     <a class="sr-only" href="#main" style="position:absolute;left:-9999px">Skip to content</a>
@@ -94,7 +94,7 @@
               </h1>
               <p class="lede animate-enter" style="animation-delay: 160ms">
                 interface ip is a suite of synthesizable SystemVerilog cores -
-                AXI first, then JTAG, Ethernet, USB, PCIe, storage, and HDMI -
+                AXI first, PCIe now under way, then JTAG, Ethernet, USB, storage, and HDMI -
                 each with source, a verification report, and block / handshake animations.
               </p>
               <div class="hero-ctas animate-enter" style="animation-delay: 240ms">
@@ -117,7 +117,7 @@
               <div class="hero-panel">
                 <div class="hero-panel-head">
                   <strong>Roadmap</strong>
-                  <span class="status-dot">axil_regbank live</span>
+                  <span class="status-dot">2 cores live</span>
                 </div>
                 <ul class="feed">
                   <li>
@@ -129,27 +129,27 @@
                     </div>
                   </li>
                   <li>
+                    <span class="time">pcie</span>
+                    <div>
+                      <p class="channel">PCIe TLP receive parser</p>
+                      <p class="title">Verified in Verilator</p>
+                      <p class="detail">37/37 regression · 21/21 mutants · 100% func cov</p>
+                    </div>
+                  </li>
+                  <li>
                     <span class="time">next</span>
                     <div>
-                      <p class="channel">AXI4-Lite manager</p>
-                      <p class="title">Outstanding transactions</p>
-                      <p class="detail">Milestone 1.2 - reuses the regbank VIP</p>
+                      <p class="channel">PCIe TLP formatter</p>
+                      <p class="title">Header + payload to TLP stream</p>
+                      <p class="detail">Milestone 5.2 - checked against the parser in loopback</p>
                     </div>
                   </li>
                   <li>
                     <span class="time">axi</span>
                     <div>
-                      <p class="channel">Interconnect · AXI4 · Stream</p>
-                      <p class="title">Crossbar, bursts, utilities</p>
-                      <p class="detail">Same source / report / animation pattern</p>
-                    </div>
-                  </li>
-                  <li>
-                    <span class="time">io</span>
-                    <div>
-                      <p class="channel">JTAG · Eth · USB · PCIe</p>
-                      <p class="title">PHY-bound families</p>
-                      <p class="detail">Digital protocol logic to a documented boundary</p>
+                      <p class="channel">AXI4-Lite manager · interconnect</p>
+                      <p class="title">Paused</p>
+                      <p class="detail">Paused for PCIe; AXI resumes at milestone 1.2</p>
                     </div>
                   </li>
                 </ul>
@@ -165,12 +165,12 @@
             <a class="next-card" href="#catalog/axi" data-nav="catalog">
               <span class="n">01</span>
               <strong>AXI catalog</strong>
-              <p>Regbank live; manager, interconnect, AXI4, and Stream next.</p>
+              <p>Regbank live; manager paused, then interconnect, AXI4, and Stream.</p>
             </a>
             <a class="next-card" href="#catalog/io" data-nav="catalog">
               <span class="n">02</span>
               <strong>I/O &amp; link</strong>
-              <p>JTAG, Ethernet, USB, PCIe, NVMe/SATA, HDMI - planned slots.</p>
+              <p>PCIe TLP parser live; JTAG, Ethernet, USB, NVMe/SATA, HDMI planned.</p>
             </a>
             <a class="next-card" href="#connect" data-nav="connect">
               <span class="n">03</span>

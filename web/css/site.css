@@ -1783,6 +1783,28 @@ table.results thead th {
   font-weight: 600;
 }
 
+.block-lanes .lane-chip {
+  fill: #fff;
+  stroke: var(--color-accent-ink);
+  stroke-width: 1;
+}
+
+.block-lanes .lane-chip-t {
+  fill: var(--color-ink);
+  font-size: 9px;
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+
+.block-lanes .lane-tag {
+  fill: var(--color-muted);
+  font-size: 9px;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
 .block-caption {
   margin: 0.85rem 0 0;
   max-width: 44rem;

@@ -35,7 +35,25 @@ cp "$ROOT/axi/axi4_lite/tb/axil_regbank/"*.svh "$WEB/verif/"
 # Directed + random tests
 cp "$ROOT/axi/axi4_lite/tests/axil_regbank/"*.svh "$WEB/verif/"
 
-# Report
+# PCIe: RTL + SVA
+cp "$ROOT/pcie/common/rtl/pcie_pkg.sv" "$WEB/rtl/"
+cp "$ROOT/pcie/transaction/rtl/pcie_tlp_rx.sv" "$WEB/rtl/"
+cp "$ROOT/pcie/transaction/assertions/pcie_tlp_rx_sva.sv" "$WEB/rtl/"
+cp "$ROOT/pcie/transaction/assertions/pcie_tlp_rx_bind.sv" "$WEB/rtl/"
+cp "$ROOT/verification/assertions/pcie_tlp/pcie_tlp_stream_checker.sv" "$WEB/rtl/"
+
+# PCIe TLP VIP
+cp "$ROOT/verification/agents/pcie_tlp/"*.sv "$WEB/verif/"
+cp "$ROOT/verification/agents/pcie_tlp/"*.svh "$WEB/verif/"
+cp "$ROOT/verification/coverage/pcie_tlp/pcie_tlp_cov.svh" "$WEB/verif/"
+
+# PCIe block TB and tests
+cp "$ROOT/pcie/transaction/tb/pcie_tlp_rx/"*.sv "$WEB/verif/"
+cp "$ROOT/pcie/transaction/tb/pcie_tlp_rx/"*.svh "$WEB/verif/"
+cp "$ROOT/pcie/transaction/tests/pcie_tlp_rx/"*.svh "$WEB/verif/"
+
+# Reports
 cp "$ROOT/reports/axil_regbank.md" "$WEB/reports/"
+cp "$ROOT/reports/pcie_tlp_rx.md" "$WEB/reports/"
 
 echo "Catalog sources refreshed."
