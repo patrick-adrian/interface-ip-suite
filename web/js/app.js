@@ -2,7 +2,7 @@ import { mountAnimation } from "./animations.js";
 
 const state = {
   catalog: null,
-  family: "axi",
+  family: "pcie",
   activeComponent: null,
   activeAnimId: null,
   detailTab: "source",
@@ -27,6 +27,10 @@ function familyMeta(id) {
   return state.catalog.families.find((f) => f.id === id) ?? { id, label: id, sourceLabel: id };
 }
 
+function isKnownFamily(id) {
+  return Boolean(state.catalog?.families?.some((f) => f.id === id));
+}
+
 function componentsInFamily(family) {
   return state.catalog.components.filter((c) => c.family === family);
 }
@@ -35,13 +39,28 @@ function findComponent(id) {
   return state.catalog.components.find((c) => c.id === id);
 }
 
+function familyProgress(family) {
+  const items = componentsInFamily(family);
+  const total = items.length;
+  const verified = items.filter((c) => c.status === "active").length;
+  const pct = total ? Math.round((verified / total) * 100) : 0;
+  let label = "planned";
+  if (verified > 0) label = "verified";
+  else if (items.some((c) => c.status === "paused")) label = "paused";
+  return { verified, total, pct, label };
+}
+
 function parseRoute() {
   let raw = (location.hash || "#home").replace(/^#/, "");
   const parts = raw.split("/").filter(Boolean);
   const view = parts[0] || "home";
 
   if (view === "catalog") {
-    const fam = parts[1] === "io" || parts[1] === "axi" ? parts[1] : null;
+    const fam = parts[1] && isKnownFamily(parts[1]) ? parts[1] : null;
+    // Legacy #catalog/io → PCIe (first live I/O family)
+    if (parts[1] === "io") {
+      return { view: "catalog", family: "pcie", componentId: parts[2] || null };
+    }
     return { view: "catalog", family: fam, componentId: parts[2] || null };
   }
   if (view === "connect") return { view: "connect", family: null, componentId: null };
@@ -116,40 +135,57 @@ function initNav() {
     }
   });
 
-  document.getElementById("family-tabs").addEventListener("click", (e) => {
-    const btn = e.target.closest("button[data-family]");
-    if (!btn) return;
-    location.hash = `#catalog/${btn.dataset.family}`;
-  });
-
-  document.getElementById("component-list").addEventListener("click", (e) => {
-    const btn = e.target.closest("button[data-id]");
+  document.getElementById("component-detail").addEventListener("click", (e) => {
+    const btn = e.target.closest("#subcomponent-tabs button[data-id]");
     if (!btn) return;
     location.hash = `#catalog/${state.family}/${btn.dataset.id}`;
   });
 }
 
-function syncFamilyTabs() {
-  document.querySelectorAll("#family-tabs button").forEach((btn) => {
-    btn.setAttribute("aria-selected", String(btn.dataset.family === state.family));
-  });
-}
-
-function renderComponentList() {
-  const list = document.getElementById("component-list");
-  const items = componentsInFamily(state.family);
-  list.innerHTML = items
-    .map((c) => {
-      const planned = c.status !== "active";
-      const current = state.activeComponent === c.id;
-      return `<li class="${planned ? "planned" : ""}">
-        <button type="button" data-id="${c.id}" ${current ? 'aria-current="true"' : ""}>
-          <span class="name">${c.name}</span>
-          <span class="meta">${c.status === "active" ? "verified" : c.status}</span>
-        </button>
-      </li>`;
+function renderFamilyRail() {
+  const rail = document.getElementById("family-rail");
+  rail.innerHTML = state.catalog.families
+    .map((f) => {
+      const { pct, label } = familyProgress(f.id);
+      const current = state.family === f.id;
+      return `<a
+        href="#catalog/${f.id}"
+        class="family-bar${label !== "verified" ? " is-planned" : ""}"
+        data-family="${f.id}"
+        ${current ? 'aria-current="page"' : ""}
+        aria-label="${f.label}, ${pct}% ${label}"
+      >
+        <span class="name">${f.label}</span>
+        <span class="progress">
+          <span class="meta">${pct}% ${label}</span>
+          <span class="progress-track" aria-hidden="true">
+            <span class="progress-fill" style="width:${pct}%"></span>
+          </span>
+        </span>
+      </a>`;
     })
     .join("");
+}
+
+function renderSubcomponentTabs(family, activeId) {
+  const items = componentsInFamily(family);
+  if (!items.length) return "";
+  return `<div class="subcomponent-tabs" id="subcomponent-tabs" role="tablist" aria-label="Subcomponents">
+    ${items
+      .map((c) => {
+        const label = c.shortName || c.name;
+        const current = c.id === activeId;
+        const planned = c.status !== "active";
+        return `<button
+          type="button"
+          role="tab"
+          data-id="${c.id}"
+          class="${planned ? "is-planned" : ""}"
+          aria-selected="${current}"
+        >${label}</button>`;
+      })
+      .join("")}
+  </div>`;
 }
 
 function languageForPath(path) {
@@ -314,14 +350,11 @@ async function renderActiveComponent(id) {
   const component = id ? findComponent(id) : null;
 
   disposeAnimation();
-
-  document.querySelectorAll("#component-list button").forEach((btn) => {
-    if (btn.dataset.id === id) btn.setAttribute("aria-current", "true");
-    else btn.removeAttribute("aria-current");
-  });
+  renderFamilyRail();
 
   if (!component || component.family !== state.family) {
-    detail.innerHTML = `<div class="detail-empty"><p>Select an interface on the left.</p></div>`;
+    const tabs = state.family ? renderSubcomponentTabs(state.family, null) : "";
+    detail.innerHTML = `${tabs}<div class="detail-empty"><p>Select a block above.</p></div>`;
     state.activeComponent = null;
     return;
   }
@@ -330,10 +363,12 @@ async function renderActiveComponent(id) {
   state.activeAnimId = component.animations?.[0]?.id ?? null;
   const family = familyMeta(component.family);
   const sourceLabel = family.sourceLabel || "Source";
+  const subTabs = renderSubcomponentTabs(component.family, id);
 
   if (component.status !== "active") {
     const statusLabel = component.status === "paused" ? "Paused" : "Planned";
     detail.innerHTML = `
+      ${subTabs}
       <div class="detail-header">
         <p class="eyebrow">${statusLabel} · ${family.label}</p>
         <h2>${component.name}</h2>
@@ -358,6 +393,7 @@ async function renderActiveComponent(id) {
   const initialAnims = initialKind === "block" ? blockAnims : waveAnims;
 
   detail.innerHTML = `
+    ${subTabs}
     <div class="detail-header">
       <p class="eyebrow">Verified · ${family.label}</p>
       <h2>${component.name}</h2>
@@ -430,14 +466,21 @@ async function applyRoute() {
   }
 
   if (!family) {
-    location.replace("#catalog/axi");
+    location.replace("#catalog/pcie");
+    return;
+  }
+
+  // Redirect legacy #catalog/io/... hashes
+  const raw = (location.hash || "").replace(/^#/, "");
+  if (raw.startsWith("catalog/io")) {
+    const rest = raw.slice("catalog/io".length);
+    location.replace(`#catalog/pcie${rest}`);
     return;
   }
 
   const familyChanged = state.family !== family;
   state.family = family;
-  syncFamilyTabs();
-  renderComponentList();
+  renderFamilyRail();
 
   if (componentId) {
     const comp = findComponent(componentId);

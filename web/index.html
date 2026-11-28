@@ -12,12 +12,12 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/geist-mono@5.2.5/400.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/geist-mono@5.2.5/500.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/geist-mono@5.2.5/700.css" />
-    <link rel="stylesheet" href="css/site.css?v=9" />
+    <link rel="stylesheet" href="css/site.css?v=13" />
     <script src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.11.1/build/highlight.min.js"></script>
     <script src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.11.1/build/languages/verilog.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/marked@15.0.7/marked.min.js"></script>
-    <script src="js/animations.js?v=9" type="module"></script>
-    <script src="js/app.js?v=9" type="module" defer></script>
+    <script src="js/animations.js?v=13" type="module"></script>
+    <script src="js/app.js?v=13" type="module" defer></script>
   </head>
   <body>
     <a class="sr-only" href="#main" style="position:absolute;left:-9999px">Skip to content</a>
@@ -90,11 +90,11 @@
             <div>
               <p class="eyebrow animate-enter">RTL · SVA · Verilator</p>
               <h1 class="animate-enter" style="animation-delay: 80ms">
-                Interface IP you can open, simulate, and trust.
+                Interface IP you can view and verify.
               </h1>
               <p class="lede animate-enter" style="animation-delay: 160ms">
                 interface ip is a suite of synthesizable SystemVerilog cores -
-                AXI first, PCIe now under way, then JTAG, Ethernet, USB, storage, and HDMI -
+                PCIe, AXI, Ethernet, USB, HDMI, storage, JTAG, I2C, SPI, and UART -
                 each with source, a verification report, and block / handshake animations.
               </p>
               <div class="hero-ctas animate-enter" style="animation-delay: 240ms">
@@ -167,10 +167,10 @@
               <strong>AXI catalog</strong>
               <p>Regbank live; manager paused, then interconnect, AXI4, and Stream.</p>
             </a>
-            <a class="next-card" href="#catalog/io" data-nav="catalog">
+            <a class="next-card" href="#catalog/pcie" data-nav="catalog">
               <span class="n">02</span>
-              <strong>I/O &amp; link</strong>
-              <p>PCIe TLP parser live; JTAG, Ethernet, USB, NVMe/SATA, HDMI planned.</p>
+              <strong>PCIe catalog</strong>
+              <p>TLP parser live; formatter next, then completer. Link and serial IP follow.</p>
             </a>
             <a class="next-card" href="#connect" data-nav="connect">
               <span class="n">03</span>
@@ -189,12 +189,8 @@
               <div class="rail-head">
                 <p class="eyebrow">Catalog</p>
                 <h1>Interfaces</h1>
-                <div class="family-tabs" id="family-tabs" role="tablist" aria-label="Family">
-                  <button type="button" role="tab" data-family="axi" aria-selected="true">AXI</button>
-                  <button type="button" role="tab" data-family="io" aria-selected="false">I/O &amp; link</button>
-                </div>
               </div>
-              <ul class="component-list" id="component-list"></ul>
+              <nav class="family-rail" id="family-rail" aria-label="Interfaces"></nav>
             </aside>
 
             <div class="detail" id="component-detail">

@@ -3,9 +3,15 @@
     "brand": "interface ip",
     "name": "interface ip",
     "tagline": "Synthesizable interface IP, verified block by block.",
-    "lede": "AXI first, PCIe now under way, then JTAG, Ethernet, USB, storage, and HDMI - each core ships with RTL, a verification report, and block / handshake animations."
+    "lede": "PCIe, AXI, Ethernet, USB, HDMI, storage, JTAG, I2C, SPI, and UART - each core ships with RTL, a verification report, and block / handshake animations."
   },
   "families": [
+    {
+      "id": "pcie",
+      "label": "PCIe",
+      "sourceLabel": "Source",
+      "sourceHint": "RTL, SVA, VIP, testbench, and tests - digital protocol logic up to a documented PHY boundary."
+    },
     {
       "id": "axi",
       "label": "AXI",
@@ -13,10 +19,52 @@
       "sourceHint": "RTL, SVA, VIP, testbench, and tests for this block."
     },
     {
-      "id": "io",
-      "label": "I/O & link",
+      "id": "ethernet",
+      "label": "Ethernet",
       "sourceLabel": "Source",
       "sourceHint": "RTL, SVA, VIP, testbench, and tests - digital protocol logic up to a documented PHY boundary."
+    },
+    {
+      "id": "usb",
+      "label": "USB",
+      "sourceLabel": "Source",
+      "sourceHint": "RTL, SVA, VIP, testbench, and tests - digital protocol logic up to a documented PHY boundary."
+    },
+    {
+      "id": "hdmi",
+      "label": "HDMI",
+      "sourceLabel": "Source",
+      "sourceHint": "RTL, SVA, VIP, testbench, and tests - digital protocol logic up to a documented PHY boundary."
+    },
+    {
+      "id": "nvme",
+      "label": "NVMe / SATA",
+      "sourceLabel": "Source",
+      "sourceHint": "RTL, SVA, VIP, testbench, and tests for this block."
+    },
+    {
+      "id": "jtag",
+      "label": "JTAG",
+      "sourceLabel": "Source",
+      "sourceHint": "RTL, SVA, VIP, testbench, and tests for this block."
+    },
+    {
+      "id": "i2c",
+      "label": "I2C",
+      "sourceLabel": "Source",
+      "sourceHint": "RTL, SVA, VIP, testbench, and tests for this block."
+    },
+    {
+      "id": "spi",
+      "label": "SPI",
+      "sourceLabel": "Source",
+      "sourceHint": "RTL, SVA, VIP, testbench, and tests for this block."
+    },
+    {
+      "id": "uart",
+      "label": "UART",
+      "sourceLabel": "Source",
+      "sourceHint": "RTL, SVA, VIP, testbench, and tests for this block."
     }
   ],
   "components": [
@@ -24,6 +72,7 @@
       "id": "axil-regbank",
       "family": "axi",
       "name": "AXI4-Lite regbank",
+      "shortName": "Regbank",
       "status": "active",
       "summary": "AXI4-Lite subordinate with NUM_REGS registers, per-bit RW/RO, verified in Verilator - regression, coverage, and mutation testing.",
       "sources": [
@@ -79,6 +128,7 @@
       "id": "axil-manager",
       "family": "axi",
       "name": "AXI4-Lite manager",
+      "shortName": "Manager",
       "status": "paused",
       "summary": "Command interface to AXI4-Lite with outstanding transactions - paused before any code while PCIe goes first; the AXI family resumes here."
     },
@@ -86,6 +136,7 @@
       "id": "axil-xbar",
       "family": "axi",
       "name": "AXI4-Lite interconnect",
+      "shortName": "Interconnect",
       "status": "planned",
       "summary": "1:N decoder, N:1 arbiter, and M×N crossbar built on the manager and subordinate VIP."
     },
@@ -93,6 +144,7 @@
       "id": "axi4-memory",
       "family": "axi",
       "name": "AXI4 subordinate",
+      "shortName": "AXI4 subordinate",
       "status": "planned",
       "summary": "Single-beat memory subordinate with IDs, then bursts (INCR, WRAP, FIXED)."
     },
@@ -100,13 +152,15 @@
       "id": "axi4-stream",
       "family": "axi",
       "name": "AXI4-Stream",
+      "shortName": "Stream",
       "status": "planned",
       "summary": "Register slice, FIFO, width converter, mux and broadcast."
     },
     {
       "id": "pcie-tlp-rx",
-      "family": "io",
+      "family": "pcie",
       "name": "PCIe TLP receive parser",
+      "shortName": "TLP receive parser",
       "status": "active",
       "summary": "pcie_tlp_rx: decodes TLPs from a 64/128/256-bit stream, applies the Malformed TLP checks, and forwards payload realigned to lane 0 with the header as sideband. Verified in Verilator against PCIe Base Spec Revision 3.0 rules cited by section title (spec document not obtained).",
       "sources": [
@@ -162,52 +216,83 @@
     },
     {
       "id": "pcie-tlp-tx",
-      "family": "io",
+      "family": "pcie",
       "name": "PCIe TLP formatter",
+      "shortName": "TLP formatter",
       "status": "planned",
       "summary": "pcie_tlp_tx: header sideband plus a lane-0-aligned payload in, TLP stream out - next milestone, checked against the parser in loopback."
     },
     {
       "id": "pcie-completer",
-      "family": "io",
+      "family": "pcie",
       "name": "PCIe completer & config space",
+      "shortName": "Completer",
       "status": "planned",
       "summary": "Request decode to a local bus, Completion generation, Type 0 configuration header and PCI Express Capability."
     },
     {
       "id": "jtag-tap",
-      "family": "io",
+      "family": "jtag",
       "name": "JTAG TAP",
+      "shortName": "TAP",
       "status": "planned",
       "summary": "IEEE 1149.1 TAP with IDCODE, BYPASS, and boundary-scan register."
     },
     {
       "id": "eth-mac",
-      "family": "io",
+      "family": "ethernet",
       "name": "Ethernet MAC",
+      "shortName": "MAC",
       "status": "planned",
       "summary": "MAC TX/RX with FCS over GMII; AXI4-Stream on the user side."
     },
     {
       "id": "usb",
-      "family": "io",
+      "family": "usb",
       "name": "USB 2.0 / 3.x",
+      "shortName": "Device engine",
       "status": "planned",
       "summary": "Device protocol engine to UTMI+/ULPI or PIPE - stop at the documented PHY boundary."
     },
     {
       "id": "nvme",
-      "family": "io",
+      "family": "nvme",
       "name": "NVMe / SATA",
+      "shortName": "Controller",
       "status": "planned",
       "summary": "NVMe controller register and queue logic over a PCIe endpoint; SATA link/transport next."
     },
     {
       "id": "hdmi",
-      "family": "io",
+      "family": "hdmi",
       "name": "HDMI TX/RX",
+      "shortName": "TX/RX",
       "status": "planned",
       "summary": "TMDS encode/decode and video timing; serialization left to I/O SerDes."
+    },
+    {
+      "id": "i2c-controller",
+      "family": "i2c",
+      "name": "I2C controller",
+      "shortName": "Controller",
+      "status": "planned",
+      "summary": "I2C master/subordinate with clock stretching and multi-master arbitration."
+    },
+    {
+      "id": "spi-controller",
+      "family": "spi",
+      "name": "SPI controller",
+      "shortName": "Controller",
+      "status": "planned",
+      "summary": "SPI master/subordinate with configurable mode, width, and FIFO."
+    },
+    {
+      "id": "uart",
+      "family": "uart",
+      "name": "UART",
+      "shortName": "UART",
+      "status": "planned",
+      "summary": "Asynchronous serial with configurable baud, framing, and FIFO."
     }
   ]
 }

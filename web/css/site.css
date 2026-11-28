@@ -642,29 +642,129 @@ select {
   letter-spacing: -0.02em;
 }
 
-.family-tabs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.35rem;
-  margin-top: 1rem;
+.family-rail {
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  flex: 1;
+  border-top: 1px solid var(--color-line);
 }
 
-.family-tabs button {
+.family-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 1.15rem;
+  border: none;
+  border-bottom: 1px solid var(--color-line);
+  border-left: 3px solid transparent;
+  background: transparent;
+  text-decoration: none;
+  color: var(--color-ink);
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
+}
+
+.family-bar:hover {
+  background: rgb(11 12 14 / 0.03);
+}
+
+.family-bar[aria-current="page"] {
+  background: var(--color-accent-soft);
+  border-left-color: var(--color-accent);
+}
+
+.family-bar .name {
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.family-bar .progress {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.28rem;
+  flex-shrink: 0;
+  min-width: 5.5rem;
+}
+
+.family-bar .meta {
   font-family: var(--font-mono);
-  font-size: 0.75rem;
-  padding: 0.5rem 0.4rem;
+  font-size: 0.62rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-faint);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.family-bar[aria-current="page"] .meta {
+  color: var(--color-accent-ink);
+}
+
+.family-bar .progress-track {
+  display: block;
+  width: 100%;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--color-line);
+  overflow: hidden;
+}
+
+.family-bar .progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-accent);
+  transition: width 0.25s var(--ease-out-soft);
+}
+
+.family-bar.is-planned .name {
+  color: var(--color-muted);
+  font-weight: 500;
+}
+
+.family-bar.is-planned .progress-fill {
+  background: var(--color-faint);
+}
+
+.subcomponent-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0 0 1.5rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.subcomponent-tabs button {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  padding: 0.5rem 0.85rem;
   border: 1px solid var(--color-line);
-  border-radius: 0.375rem;
-  background: var(--color-canvas);
+  border-radius: 0.5rem;
+  background: var(--color-surface);
   color: var(--color-muted);
   cursor: pointer;
 }
 
-.family-tabs button[aria-selected="true"] {
-  background: var(--color-accent-soft);
-  border-color: rgb(56 189 248 / 0.45);
-  color: var(--color-accent-ink);
-  font-weight: 500;
+.subcomponent-tabs button:hover {
+  border-color: var(--color-line-strong);
+  color: var(--color-ink);
+}
+
+.subcomponent-tabs button[aria-selected="true"] {
+  background: var(--color-ink);
+  border-color: var(--color-ink);
+  color: #fff;
+}
+
+.subcomponent-tabs button.is-planned:not([aria-selected="true"]) {
+  color: var(--color-faint);
 }
 
 .detail-tabs {
@@ -705,62 +805,6 @@ select {
   max-width: none;
   overflow: visible;
   white-space: normal;
-}
-
-.component-list {
-  list-style: none;
-  margin: 0;
-  padding: 0.5rem;
-  overflow-y: auto;
-  flex: 1;
-}
-
-.component-list button {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.2rem;
-  padding: 0.75rem 0.85rem;
-  border: 1px solid transparent;
-  border-radius: 0.5rem;
-  background: transparent;
-  text-align: left;
-  color: var(--color-ink);
-  cursor: pointer;
-  transition:
-    background-color 0.15s,
-    border-color 0.15s;
-}
-
-.component-list button:hover {
-  background: rgb(11 12 14 / 0.03);
-}
-
-.component-list button[aria-current="true"] {
-  background: var(--color-accent-soft);
-  border-color: rgb(56 189 248 / 0.35);
-}
-
-.component-list .name {
-  font-size: 0.92rem;
-  font-weight: 550;
-}
-
-.component-list .meta {
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--color-faint);
-}
-
-.component-list button[aria-current="true"] .meta {
-  color: var(--color-accent-ink);
-}
-
-.component-list .planned .name {
-  color: var(--color-muted);
 }
 
 .detail {

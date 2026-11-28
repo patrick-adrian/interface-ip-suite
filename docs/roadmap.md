@@ -50,13 +50,18 @@ PHY boundary, TLP stream format, and details: [../pcie/README.md](../pcie/README
 
 Each later phase starts by pinning its specifications
 ([protocol_references.md](protocol_references.md)) and writing its PHY
-boundary into the family README.
+boundary into the family README. Catalog presentation order is PCIe, AXI,
+Ethernet, USB, HDMI, storage, JTAG, I2C, SPI, UART (phase numbers below are
+historical and do not force build order).
 
 | Phase | Family | First milestone |
 |---|---|---|
-| 2 | JTAG / boundary scan / debug access | IEEE 1149.1 TAP controller with IDCODE, BYPASS, boundary-scan register |
 | 3 | Ethernet MAC | MAC TX/RX with FCS over GMII, AXI4-Stream user side |
 | 4 | USB 2.0, then 3.x | USB 2.0 device protocol engine over UTMI+ |
-| 6 | Storage: SATA, NVMe | NVMe controller register and queue logic over a PCIe endpoint interface |
 | 7 | HDMI TX/RX | TMDS encoder/decoder (DVI 1.0) and video timing |
-| 8 | Future: APB, I2C, SPI, UART, Wishbone, DMA, DDR controller (to DFI), cache interfaces | Scheduled after Phase 1 as needed, since APB and DMA are useful early |
+| 6 | Storage: SATA, NVMe | NVMe controller register and queue logic over a PCIe endpoint interface |
+| 2 | JTAG / boundary scan / debug access | IEEE 1149.1 TAP controller with IDCODE, BYPASS, boundary-scan register |
+| 8 | I2C | Master/subordinate controller with clock stretching |
+| 9 | SPI | Master/subordinate controller with configurable mode and FIFO |
+| 10 | UART | Asynchronous serial with configurable baud, framing, and FIFO |
+| 11 | Future: APB, Wishbone, DMA, DDR controller (to DFI), cache interfaces | Scheduled as needed; APB and DMA are useful early |

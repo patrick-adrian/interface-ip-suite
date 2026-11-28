@@ -145,15 +145,18 @@ interface or at a vendor transceiver, and documents that boundary.
 
 | Family | RTL scope | Boundary |
 |---|---|---|
+| PCIe | Transaction and data-link layers; logical PHY (LTSSM) where PIPE is used | PIPE, or the vendor PCIe hard IP's user interface |
 | AXI | Entire protocol | None (on-chip) |
-| JTAG | TAP controller, instruction/data registers, boundary-scan cells, debug access | Pins TCK/TMS/TDI/TDO/TRST*; pad cells are technology-specific |
 | Ethernet | MAC: framing, FCS, flow control, statistics | MII / GMII / RGMII to an external PHY; PCS/PMA for SerDes-based rates use vendor transceivers |
 | USB 2.0 | Device protocol and link logic | UTMI+ or ULPI to a USB 2.0 PHY |
 | USB 3.x | Link and protocol layers | PIPE to a SuperSpeed PHY |
-| PCIe | Transaction and data-link layers; logical PHY (LTSSM) where PIPE is used | PIPE, or the vendor PCIe hard IP's user interface |
+| HDMI | TMDS 8b/10b encode/decode, video/data island framing | 10-bit parallel symbols to I/O serializers or transceivers |
 | SATA | Transport and link layers, OOB sequencing control | PIPE (SATA mode) or vendor transceivers |
 | NVMe | Controller: queues, doorbells, command processing | PCIe endpoint (from the PCIe family or vendor hard IP) |
-| HDMI | TMDS 8b/10b encode/decode, video/data island framing | 10-bit parallel symbols to I/O serializers or transceivers |
+| JTAG | TAP controller, instruction/data registers, boundary-scan cells, debug access | Pins TCK/TMS/TDI/TDO/TRST*; pad cells are technology-specific |
+| I2C | Master/subordinate controller, clock stretching, multi-master arbitration | Pins SCL/SDA; pad cells and pull-ups are technology-specific |
+| SPI | Master/subordinate controller, modes, width, FIFO | Pins SCLK/MOSI/MISO/CSn; pad cells are technology-specific |
+| UART | Baud generation, framing, FIFO | Pins TX/RX (optional RTS/CTS); electrical levels (e.g. TIA-232) out of scope |
 
 Where an interface's spec is not public (HDMI), the block datasheet states
 which publicly documented parts are implemented (for example TMDS coding from

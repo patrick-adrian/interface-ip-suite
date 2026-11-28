@@ -20,7 +20,7 @@ mutation list (see [docs/verification_strategy.md](docs/verification_strategy.md
 | `pcie_tlp_tx` | PCIe | TLP formatter | Planned, next |
 | AXI4-Lite manager, interconnect | AXI4-Lite | | Paused (manager was next) |
 | AXI4, AXI4-Stream | AXI | | Planned |
-| JTAG, Ethernet MAC, USB, SATA/NVMe, HDMI | | | Planned, see roadmap |
+| Ethernet MAC, USB, HDMI, SATA/NVMe, JTAG, I2C, SPI, UART | | | Planned, see roadmap |
 
 Not yet done anywhere: synthesis checks (no Vivado or slang-capable Yosys on
 the development machine yet), Vivado simulator (xsim) runs (the flow is in the
@@ -67,7 +67,8 @@ verification/
   assertions/<protocol>/  reusable protocol checkers (bindable)
   coverage/<protocol>/    reusable protocol coverage
   scoreboards/            generic comparators                            [empty so far]
-jtag/ ethernet/ usb/ sata/ nvme/ hdmi/   planned families (README only)
+ethernet/ usb/ hdmi/ sata/ nvme/ jtag/   planned families (README only)
+i2c/ spi/ uart/                          planned families (README only)
 scripts/                  regression, coverage merge, mutation testing, tool check
 reports/                  verification reports; regression outputs (git-ignored)
 web/                      static catalog site
@@ -82,17 +83,23 @@ The suite distinguishes physical interfaces, protocols, and form factors.
 Only digital protocol logic is implemented in RTL; each family documents
 where it stops and a PHY, transceiver, or SerDes takes over.
 
+Order matches the catalog site: PCIe, AXI, Ethernet, USB, HDMI, storage,
+JTAG, I2C, SPI, UART.
+
 | Name | Kind | In this suite |
 |---|---|---|
+| PCIe | Layered protocol over SerDes | Transaction/data-link layers to PIPE or vendor hard IP |
 | AXI4, AXI4-Lite, AXI4-Stream | On-chip bus protocols | Full implementation |
-| JTAG (IEEE 1149.1) | Test access port + protocol | TAP controller, boundary scan, debug access |
 | Ethernet | MAC (protocol) over a PHY | MAC to a MII/GMII/RGMII-class PHY interface |
 | USB 2.0 / 3.x | Protocol over a PHY | Link/protocol layers to UTMI+/ULPI or PIPE |
-| PCIe | Layered protocol over SerDes | Transaction/data-link layers to PIPE or vendor hard IP |
+| HDMI | Video link (TMDS) | TMDS encode/decode, framing; serialization by I/O SerDes |
 | SATA | Layered protocol over SerDes | Link/transport layers to PIPE or vendor transceivers |
 | NVMe | Protocol carried over PCIe | Controller logic on top of a PCIe endpoint |
 | M.2 | Form factor (connector and card) | Not RTL; noted for NVMe/SATA context only |
-| HDMI | Video link (TMDS) | TMDS encode/decode, framing; serialization by I/O SerDes |
+| JTAG (IEEE 1149.1) | Test access port + protocol | TAP controller, boundary scan, debug access |
+| I2C | Two-wire serial bus | Master/subordinate controller |
+| SPI | Synchronous serial bus | Master/subordinate controller |
+| UART | Asynchronous serial | Configurable baud, framing, FIFO |
 
 ## Catalog site
 

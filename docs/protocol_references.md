@@ -4,6 +4,8 @@ Specifications each family is built against. Requirements in RTL, assertions,
 and models must trace to these documents. Nothing in this repository should
 encode a "requirement" that is not in the cited specification. Design
 choices beyond the spec are labeled as design choices in block datasheets.
+Catalog presentation order is PCIe, AXI, Ethernet, USB, HDMI, storage, JTAG,
+I2C, SPI, UART; section order below still follows historical phase numbers.
 
 Citations use **section titles**, not page or section numbers, because
 numbering changes between issues. A revision marked **to pin** must be fixed,
@@ -117,13 +119,28 @@ From Revision 3.0, "Transaction Layer Specification", as applied by
 | DVI 1.0 (DDWG) | 1.0 | public | TMDS encoding |
 | CTA-861 | to pin | purchase | Video timings, InfoFrames |
 
+## I2C (Phase 8)
+
+| Document | Revision | Access | Notes |
+|---|---|---|---|
+| NXP UM10204, *I2C-bus specification and user manual* | to pin | public | Master/subordinate timing, addressing, clock stretching, multi-master |
+
+## SPI (Phase 9)
+
+| Document | Revision | Access | Notes |
+|---|---|---|---|
+| (de facto Motorola / NXP SPI) | modes documented per block | public practice | No formal standard; CPOL/CPHA, width, and FIFO policy are design choices in the block datasheet |
+
+## UART (Phase 10)
+
+| Document | Revision | Access | Notes |
+|---|---|---|---|
+| (asynchronous serial; 16550-compatible register model if used) | documented per block | public practice | No formal protocol standard; electrical levels (TIA-232) are out of scope |
+
 ## Future families
 
 | Interface | Reference | Notes |
 |---|---|---|
-| I2C | NXP UM10204, *I2C-bus specification and user manual* (revision to pin) | public |
-| SPI | No formal standard; de facto Motorola/NXP behavior | Modes documented per block |
-| UART | No formal standard; 16550-compatible register model if used | Electrical (TIA-232) out of scope |
 | Wishbone | Wishbone B4 (OpenCores) | public |
 | APB | ARM IHI 0024 | See AMBA table |
 | DDR memory controller | JEDEC JESD79-x (per DDR generation); DFI specification for the PHY interface | Controller to DFI only; the PHY is out of scope for RTL |
