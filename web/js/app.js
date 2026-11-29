@@ -9,6 +9,7 @@ const state = {
   view: "home",
   navScrolled: false,
   disposeAnim: null,
+  overviewOpen: true,
 };
 
 async function loadJson(path) {
@@ -140,6 +141,15 @@ function initNav() {
     if (!btn) return;
     location.hash = `#catalog/${state.family}/${btn.dataset.id}`;
   });
+
+  // `toggle` does not bubble, so listen in the capture phase.
+  document.getElementById("component-detail").addEventListener(
+    "toggle",
+    (e) => {
+      if (e.target.id === "family-overview") state.overviewOpen = e.target.open;
+    },
+    true
+  );
 }
 
 function renderFamilyRail() {
@@ -165,6 +175,37 @@ function renderFamilyRail() {
       </a>`;
     })
     .join("");
+}
+
+function renderFamilyOverview(family, activeId) {
+  const meta = familyMeta(family);
+  const paragraphs = meta.overview || [];
+  const blocks = componentsInFamily(family).filter((c) => c.role);
+  if (!paragraphs.length && !blocks.length) return "";
+  return `<details class="family-overview" id="family-overview"${state.overviewOpen ? " open" : ""}>
+    <summary>
+      <span class="eyebrow">Interface overview</span>
+      <span class="family-overview-title">How ${escapeHtml(meta.label)} works</span>
+    </summary>
+    <div class="family-overview-body">
+      ${paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join("")}
+      ${
+        blocks.length
+          ? `<h3>Blocks</h3>
+      <dl class="block-roles">
+        ${blocks
+          .map(
+            (c) => `<div${c.id === activeId ? ' class="is-current"' : ""}>
+          <dt>${escapeHtml(c.shortName || c.name)}${c.status !== "active" ? ` <span class="block-status">${c.status}</span>` : ""}</dt>
+          <dd>${escapeHtml(c.role)}</dd>
+        </div>`
+          )
+          .join("")}
+      </dl>`
+          : ""
+      }
+    </div>
+  </details>`;
 }
 
 function renderSubcomponentTabs(family, activeId) {
@@ -353,7 +394,9 @@ async function renderActiveComponent(id) {
   renderFamilyRail();
 
   if (!component || component.family !== state.family) {
-    const tabs = state.family ? renderSubcomponentTabs(state.family, null) : "";
+    const tabs = state.family
+      ? renderFamilyOverview(state.family, null) + renderSubcomponentTabs(state.family, null)
+      : "";
     detail.innerHTML = `${tabs}<div class="detail-empty"><p>Select a block above.</p></div>`;
     state.activeComponent = null;
     return;
@@ -363,7 +406,8 @@ async function renderActiveComponent(id) {
   state.activeAnimId = component.animations?.[0]?.id ?? null;
   const family = familyMeta(component.family);
   const sourceLabel = family.sourceLabel || "Source";
-  const subTabs = renderSubcomponentTabs(component.family, id);
+  const subTabs =
+    renderFamilyOverview(component.family, id) + renderSubcomponentTabs(component.family, id);
 
   if (component.status !== "active") {
     const statusLabel = component.status === "paused" ? "Paused" : "Planned";

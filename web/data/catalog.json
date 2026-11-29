@@ -9,60 +9,104 @@
     {
       "id": "pcie",
       "label": "PCIe",
+      "overview": [
+        "PCI Express is a point-to-point serial link that keeps the PCI software model: memory, I/O, and configuration reads and writes. Each direction is a set of differential lanes (x1 to x16). Gen1 to Gen3 run at 2.5, 5, and 8 GT/s per lane, using 8b/10b encoding at Gen1/Gen2 and 128b/130b at Gen3.",
+        "The protocol has three layers. The transaction layer builds Transaction Layer Packets (TLPs): a 3- or 4-DW header (Fmt/Type, Length, Requester ID, Tag, then an address or completion fields), an optional data payload, and an optional ECRC digest. Non-posted requests (memory reads, I/O and configuration accesses) are answered by Completions, matched by Requester ID and Tag. Posted requests (memory writes and messages) get no reply. The data-link layer adds a sequence number and LCRC to every TLP and replays it if the receiver sends a Nak. Flow-control credits, advertised in DLLPs, stop a transmitter from overrunning the receiver's buffers. The physical layer does framing, scrambling, and link training (the LTSSM).",
+        "These cores implement the transaction layer. They attach to vendor PCIe hard IP, which provides the data-link and physical layers, or later to a PIPE PHY. Blocks pass TLPs to each other on a 64/128/256-bit valid/ready stream defined by this repository."
+      ],
       "sourceLabel": "Source",
       "sourceHint": "RTL, SVA, VIP, testbench, and tests - digital protocol logic up to a documented PHY boundary."
     },
     {
       "id": "axi",
       "label": "AXI",
+      "overview": [
+        "AMBA AXI is ARM's on-chip bus protocol between a manager, which issues requests, and a subordinate, which answers them. An AXI interface has five independent channels: write address (AW), write data (W), write response (B), read address (AR), and read data (R). On every channel the source drives VALID and the destination drives READY, and a transfer happens on the clock edge where both are high. Once VALID is asserted, the source must hold it and the payload stable until READY. A source also must not wait for READY before asserting VALID. Together these rules let either side stall without risking deadlock.",
+        "A write sends an address on AW and data on W, with WSTRB selecting which bytes to update. It completes with one response on B, sent only after both the address and the data have been accepted. A read sends an address on AR and gets data and a response back together on R. Responses are OKAY, EXOKAY, SLVERR, or DECERR.",
+        "There are three variants. AXI4 adds bursts (INCR up to 256 beats, WRAP, FIXED) and transaction IDs, so transactions with different IDs may complete out of order. AXI4-Lite is the register-access subset: single-beat transfers, 32- or 64-bit data, and no IDs. AXI4-Stream drops addresses entirely and keeps a single TVALID/TREADY channel of data beats, with TKEEP/TSTRB marking valid bytes and TLAST marking the end of a packet."
+      ],
       "sourceLabel": "Source",
       "sourceHint": "RTL, SVA, VIP, testbench, and tests for this block."
     },
     {
       "id": "ethernet",
       "label": "Ethernet",
+      "overview": [
+        "Ethernet (IEEE 802.3) carries variable-length frames between MACs. On the wire, a frame starts with a 7-byte preamble and a start-of-frame delimiter (SFD). Then come the destination and source MAC addresses, an EtherType/length field, and 46 to 1500 bytes of payload, padded so the frame is at least 64 bytes. A 32-bit CRC, the frame check sequence (FCS), ends the frame. Frames must be separated by an inter-packet gap of at least 12 byte times. On full-duplex links, a receiver can ask the far end to pause with PAUSE frames.",
+        "The MAC is the digital half: it builds, checks, and paces frames. The PHY does line coding and drives the cable or fiber. The two talk over a media-independent interface: MII (4-bit, 10/100 Mb/s), GMII (8-bit at 125 MHz, 1 Gb/s), or RGMII (4-bit double data rate). The RTL ends at that interface, and SerDes-based PCS/PMA uses vendor transceivers."
+      ],
       "sourceLabel": "Source",
       "sourceHint": "RTL, SVA, VIP, testbench, and tests - digital protocol logic up to a documented PHY boundary."
     },
     {
       "id": "usb",
       "label": "USB",
+      "overview": [
+        "USB is a host-scheduled bus: the host starts every transaction and devices only answer. A device exposes numbered endpoints. Endpoint 0 is the control endpoint the host uses for enumeration: reading descriptors, assigning an address, and selecting a configuration. Data moves in four transfer types: control, bulk, interrupt, and isochronous.",
+        "In USB 2.0 (low, full, and high speed, up to 480 Mb/s on one half-duplex differential pair), each transaction is a short packet exchange. First the host sends a token packet (SETUP, IN, or OUT, with device address and endpoint, protected by CRC5). Then an optional data packet follows (DATA0/DATA1, alternating so lost handshakes can be detected, protected by CRC16). Finally a handshake packet (ACK, NAK, or STALL) reports the result. The PHY handles NRZI line coding and bit stuffing and connects to the RTL over UTMI+ or ULPI.",
+        "USB 3.x SuperSpeed adds separate full-duplex transmit and receive pairs at 5 Gb/s and above. It has its own link layer (training, credits, retries) and a protocol layer that replaces most polling with asynchronous notifications. It connects to the PHY over PIPE."
+      ],
       "sourceLabel": "Source",
       "sourceHint": "RTL, SVA, VIP, testbench, and tests - digital protocol logic up to a documented PHY boundary."
     },
     {
       "id": "hdmi",
       "label": "HDMI",
+      "overview": [
+        "HDMI, like DVI, which it extends, sends uncompressed video over three TMDS data channels (blue, green, red) plus a clock channel. Each data channel carries one 10-bit symbol per pixel clock, so the serial bit rate is ten times the pixel clock. TMDS (transition-minimized differential signaling) encodes each 8-bit color value in two stages. The first stage chains the bits with XOR or XNOR, whichever gives fewer transitions. The second stage may invert the word to keep the running DC balance near zero.",
+        "Video is sent as a raster: active pixels for each line, then horizontal blanking, and after the last line, vertical blanking. During blanking, each channel sends one of four special control symbols instead of pixels. On channel 0 these carry HSYNC and VSYNC. HDMI also places data islands in blanking for audio and InfoFrames, protected by TERC4 coding and BCH error correction. Those are only implemented if a licensed copy of the HDMI specification is available.",
+        "The RTL produces and consumes 10-bit symbols. Serialization to the bit clock uses I/O SerDes primitives behind a wrapper."
+      ],
       "sourceLabel": "Source",
       "sourceHint": "RTL, SVA, VIP, testbench, and tests - digital protocol logic up to a documented PHY boundary."
     },
     {
       "id": "nvme",
       "label": "NVMe / SATA",
+      "overview": [
+        "NVMe is the command protocol for SSDs attached over PCIe. The host places 64-byte commands in submission queues in host memory and writes a doorbell register on the controller to say new commands are waiting. The controller fetches the commands over PCIe and moves data by DMA, following PRP or SGL lists that describe the host buffers. When a command finishes, the controller posts a 16-byte entry to a completion queue, usually followed by an MSI-X interrupt. An admin queue pair is used to identify the controller and create I/O queues. Reads and writes then run on many I/O queues in parallel, often one per CPU core. NVMe has no physical layer of its own; it rides on a PCIe endpoint.",
+        "SATA is the older point-to-point serial link to a single drive. Its physical layer brings the link up with out-of-band (OOB) signaling and uses 8b/10b encoding at 1.5, 3, or 6 Gb/s. The link layer frames data with primitives and a CRC. The transport layer carries Frame Information Structures (FISes) for ATA commands, status, and data. AHCI is the usual host-side register interface. Serialization, OOB detection, and clock recovery stay in PIPE or vendor transceivers."
+      ],
       "sourceLabel": "Source",
       "sourceHint": "RTL, SVA, VIP, testbench, and tests for this block."
     },
     {
       "id": "jtag",
       "label": "JTAG",
+      "overview": [
+        "JTAG (IEEE 1149.1) is a serial test and debug port. It uses four pins, TCK (clock), TMS (mode select), TDI (data in), and TDO (data out), plus an optional TRST* reset. A 16-state TAP controller moves to its next state on each rising edge of TCK, steered by the value of TMS. The state machine has two parallel branches, one for the instruction register (IR) and one for the selected data register (DR). Each branch steps through Capture, Shift, and Update states. TDI is sampled on the rising edge of TCK and TDO changes on the falling edge. Holding TMS high for five clocks reaches Test-Logic-Reset from any state.",
+        "The instruction in the IR selects which data register is connected between TDI and TDO. BYPASS is a single bit, used to shorten a chain of several devices. IDCODE is a 32-bit device identifier. The boundary-scan register is a chain of cells on the chip's pins: SAMPLE/PRELOAD captures and preloads pin values, and EXTEST drives them, which lets a board test check its interconnect without functional firmware. The same port is commonly reused for on-chip debug access."
+      ],
       "sourceLabel": "Source",
       "sourceHint": "RTL, SVA, VIP, testbench, and tests for this block."
     },
     {
       "id": "i2c",
       "label": "I2C",
+      "overview": [
+        "I2C is a two-wire, multi-drop bus: SCL (clock) and SDA (data). Both lines are open-drain with pull-up resistors, so any device can pull a line low but none drives it high. A master begins with a START condition (SDA falls while SCL is high). It then sends a 7-bit address and a read/write bit. Every byte is followed by an acknowledge bit from the receiver, where SDA low means ACK and high means NACK. SDA may only change while SCL is low. A STOP condition (SDA rises while SCL is high) ends the transfer. A repeated START changes direction or target without releasing the bus.",
+        "Because the lines are wired-AND, a subordinate can hold SCL low to stretch the clock until it is ready. Two masters can also start at the same time and arbitrate bit by bit: a master that sends a 1 but sees a 0 on SDA has lost and backs off. Standard-mode, Fast-mode, and Fast-mode Plus run at up to 100 kHz, 400 kHz, and 1 MHz."
+      ],
       "sourceLabel": "Source",
       "sourceHint": "RTL, SVA, VIP, testbench, and tests for this block."
     },
     {
       "id": "spi",
       "label": "SPI",
+      "overview": [
+        "SPI is a synchronous, full-duplex serial link with one master and one or more subordinates. The master drives SCLK and an active-low chip select (CSn) for each subordinate. On every clock it shifts one bit out on MOSI while the selected subordinate shifts one bit back on MISO, so each transfer swaps a word in both directions. The protocol has no addressing, acknowledgement, or flow control; chip select alone marks where a transaction starts and ends.",
+        "Four modes combine clock polarity (CPOL, the idle level of SCLK) with clock phase (CPHA, whether data is sampled on the first or second clock edge). There is no formal SPI standard, so the mode, word width, and FIFO behavior are documented as choices in each block's datasheet."
+      ],
       "sourceLabel": "Source",
       "sourceHint": "RTL, SVA, VIP, testbench, and tests for this block."
     },
     {
       "id": "uart",
       "label": "UART",
+      "overview": [
+        "A UART sends bytes over one wire per direction with no shared clock. The line idles high. Each frame is a start bit (low), then 5 to 8 data bits sent least significant bit first, an optional parity bit, and one or two stop bits (high). Both ends must be set to the same baud rate and framing in advance.",
+        "The receiver watches for the falling edge of a start bit. It then samples each following bit near its center, using a clock that runs at a multiple of the baud rate, commonly 16 times. A stop bit read as low is a framing error. The receiver also reports parity errors and FIFO overruns, and optional RTS/CTS lines add hardware flow control."
+      ],
       "sourceLabel": "Source",
       "sourceHint": "RTL, SVA, VIP, testbench, and tests for this block."
     }
@@ -75,6 +119,7 @@
       "shortName": "Regbank",
       "status": "active",
       "summary": "AXI4-Lite subordinate with NUM_REGS registers, per-bit RW/RO, verified in Verilator - regression, coverage, and mutation testing.",
+      "role": "Subordinate that maps NUM_REGS registers onto the bus. It accepts AW and W independently and in either order, applies WSTRB per byte and a per-bit writable/read-only mask (read-only bits come from hardware), and answers with SLVERR for addresses past the last register. It sustains one write and one read per cycle.",
       "sources": [
         { "path": "rtl/axil_regbank.sv", "label": "RTL · axil_regbank.sv" },
         { "path": "rtl/axi_pkg.sv", "label": "RTL · axi_pkg.sv" },
@@ -130,7 +175,8 @@
       "name": "AXI4-Lite manager",
       "shortName": "Manager",
       "status": "paused",
-      "summary": "Command interface to AXI4-Lite with outstanding transactions - paused before any code while PCIe goes first; the AXI family resumes here."
+      "summary": "Command interface to AXI4-Lite with outstanding transactions - paused before any code while PCIe goes first; the AXI family resumes here.",
+      "role": "The other side of the bus: turns a simple valid/ready request port (address, write flag, data, strobes, PROT) into AXI4-Lite transactions and returns responses in issue order, with a configurable number of transactions in flight."
     },
     {
       "id": "axil-xbar",
@@ -138,7 +184,8 @@
       "name": "AXI4-Lite interconnect",
       "shortName": "Interconnect",
       "status": "planned",
-      "summary": "1:N decoder, N:1 arbiter, and M×N crossbar built on the manager and subordinate VIP."
+      "summary": "1:N decoder, N:1 arbiter, and M×N crossbar built on the manager and subordinate VIP.",
+      "role": "Connects several managers to several subordinates. The 1:N demux routes by address map and returns DECERR for unmapped addresses. The N:1 mux arbitrates round-robin. The crossbar combines both while keeping each manager's responses in issue order, since AXI4-Lite has no IDs."
     },
     {
       "id": "axi4-memory",
@@ -146,7 +193,8 @@
       "name": "AXI4 subordinate",
       "shortName": "AXI4 subordinate",
       "status": "planned",
-      "summary": "Single-beat memory subordinate with IDs, then bursts (INCR, WRAP, FIXED)."
+      "summary": "Single-beat memory subordinate with IDs, then bursts (INCR, WRAP, FIXED).",
+      "role": "Full AXI4 memory subordinate. It starts with single-beat accesses and per-ID ordering, then adds INCR, WRAP, and FIXED bursts, narrow and unaligned transfers, WLAST/RLAST, and the rule that INCR bursts must not cross a 4 KB boundary."
     },
     {
       "id": "axi4-stream",
@@ -154,7 +202,8 @@
       "name": "AXI4-Stream",
       "shortName": "Stream",
       "status": "planned",
-      "summary": "Register slice, FIFO, width converter, mux and broadcast."
+      "summary": "Register slice, FIFO, width converter, mux and broadcast.",
+      "role": "Building blocks for streaming datapaths: a full-throughput register slice (skid buffer) to break timing paths, a FIFO, a data-width converter that handles TKEEP/TSTRB, and stream mux/broadcast."
     },
     {
       "id": "pcie-tlp-rx",
@@ -163,6 +212,7 @@
       "shortName": "TLP receive parser",
       "status": "active",
       "summary": "pcie_tlp_rx: decodes TLPs from a 64/128/256-bit stream, applies the Malformed TLP checks, and forwards payload realigned to lane 0 with the header as sideband. Verified in Verilator against PCIe Base Spec Revision 3.0 rules cited by section title (spec document not obtained).",
+      "role": "First block on the receive side. It decodes each TLP's Fmt/Type into a TLP kind and checks the Malformed TLP rules (undefined Fmt/Type, Length against the payload, Max_Payload_Size, digest presence). It moves the header to sideband, strips any digest, and realigns the payload to lane 0. Payload is forwarded cut-through, with the error code reported on the last beat.",
       "sources": [
         { "path": "rtl/pcie_tlp_rx.sv", "label": "RTL · pcie_tlp_rx.sv" },
         { "path": "rtl/pcie_pkg.sv", "label": "RTL · pcie_pkg.sv" },
@@ -220,7 +270,8 @@
       "name": "PCIe TLP formatter",
       "shortName": "TLP formatter",
       "status": "planned",
-      "summary": "pcie_tlp_tx: header sideband plus a lane-0-aligned payload in, TLP stream out - next milestone, checked against the parser in loopback."
+      "summary": "pcie_tlp_tx: header sideband plus a lane-0-aligned payload in, TLP stream out - next milestone, checked against the parser in loopback.",
+      "role": "Inverse of the parser on the transmit side: takes a header as sideband plus a lane-0-aligned payload from user logic and packs them into a TLP stream, header first, ready for the link."
     },
     {
       "id": "pcie-completer",
@@ -228,7 +279,8 @@
       "name": "PCIe completer & config space",
       "shortName": "Completer",
       "status": "planned",
-      "summary": "Request decode to a local bus, Completion generation, Type 0 configuration header and PCI Express Capability."
+      "summary": "Request decode to a local bus, Completion generation, Type 0 configuration header and PCI Express Capability.",
+      "role": "Endpoint logic that answers the host. It turns received Memory and I/O Requests into accesses on a local bus (or AXI4-Lite) and builds Completions with status, Byte Count, and Lower Address, including Unsupported Request handling. It also serves Configuration Requests from a Type 0 header and the PCI Express Capability, whose Device Control register sets Max_Payload_Size."
     },
     {
       "id": "jtag-tap",
@@ -236,7 +288,8 @@
       "name": "JTAG TAP",
       "shortName": "TAP",
       "status": "planned",
-      "summary": "IEEE 1149.1 TAP with IDCODE, BYPASS, and boundary-scan register."
+      "summary": "IEEE 1149.1 TAP with IDCODE, BYPASS, and boundary-scan register.",
+      "role": "The TAP state machine, instruction register and decoder, and the BYPASS, IDCODE, and boundary-scan data registers, with SAMPLE/PRELOAD and EXTEST on the boundary cells. A debug access path into an AXI bus follows."
     },
     {
       "id": "eth-mac",
@@ -244,7 +297,8 @@
       "name": "Ethernet MAC",
       "shortName": "MAC",
       "status": "planned",
-      "summary": "MAC TX/RX with FCS over GMII; AXI4-Stream on the user side."
+      "summary": "MAC TX/RX with FCS over GMII; AXI4-Stream on the user side.",
+      "role": "The transmit path adds preamble and SFD, pads short frames, appends the FCS, and enforces the inter-packet gap. The receive path strips the preamble, checks the FCS and frame length, and flags bad frames. It includes PAUSE flow control and statistics counters, with AXI4-Stream for frame data and AXI4-Lite for control."
     },
     {
       "id": "usb",
@@ -252,7 +306,8 @@
       "name": "USB 2.0 / 3.x",
       "shortName": "Device engine",
       "status": "planned",
-      "summary": "Device protocol engine to UTMI+/ULPI or PIPE - stop at the documented PHY boundary."
+      "summary": "Device protocol engine to UTMI+/ULPI or PIPE - stop at the documented PHY boundary.",
+      "role": "Device-side protocol engine. It decodes token packets, checks CRC5 and CRC16, and tracks DATA0/DATA1 toggles and ACK/NAK/STALL handshakes per endpoint. It also runs control transfers on endpoint 0 so logic or firmware can answer standard requests. USB 2.0 over UTMI+/ULPI comes first, then the USB 3.x link and protocol layers over PIPE."
     },
     {
       "id": "nvme",
@@ -260,7 +315,8 @@
       "name": "NVMe / SATA",
       "shortName": "Controller",
       "status": "planned",
-      "summary": "NVMe controller register and queue logic over a PCIe endpoint; SATA link/transport next."
+      "summary": "NVMe controller register and queue logic over a PCIe endpoint; SATA link/transport next.",
+      "role": "NVMe controller on a PCIe endpoint: the register file (capabilities, configuration, status, doorbells), admin and I/O queue management, command fetch, and completion posting. SATA transport and link layers with OOB sequencing follow, possibly with an AHCI host controller."
     },
     {
       "id": "hdmi",
@@ -268,7 +324,8 @@
       "name": "HDMI TX/RX",
       "shortName": "TX/RX",
       "status": "planned",
-      "summary": "TMDS encode/decode and video timing; serialization left to I/O SerDes."
+      "summary": "TMDS encode/decode and video timing; serialization left to I/O SerDes.",
+      "role": "Transmit side: a video timing generator that produces the raster and sync signals, and per-channel TMDS encoders that turn pixels and control periods into 10-bit symbols. Receive side: symbol alignment and TMDS decoding back to pixels and sync."
     },
     {
       "id": "i2c-controller",
@@ -276,7 +333,8 @@
       "name": "I2C controller",
       "shortName": "Controller",
       "status": "planned",
-      "summary": "I2C master/subordinate with clock stretching and multi-master arbitration."
+      "summary": "I2C master/subordinate with clock stretching and multi-master arbitration.",
+      "role": "Master and subordinate in one controller. It generates and detects START, STOP, and repeated START, handles 7-bit addressing, and shifts bytes with ACK/NACK. It supports clock stretching and multi-master arbitration."
     },
     {
       "id": "spi-controller",
@@ -284,7 +342,8 @@
       "name": "SPI controller",
       "shortName": "Controller",
       "status": "planned",
-      "summary": "SPI master/subordinate with configurable mode, width, and FIFO."
+      "summary": "SPI master/subordinate with configurable mode, width, and FIFO.",
+      "role": "Master and subordinate in one controller: SCLK generation, chip-select control, all four CPOL/CPHA modes, a configurable word width, and transmit and receive FIFOs."
     },
     {
       "id": "uart",
@@ -292,7 +351,8 @@
       "name": "UART",
       "shortName": "UART",
       "status": "planned",
-      "summary": "Asynchronous serial with configurable baud, framing, and FIFO."
+      "summary": "Asynchronous serial with configurable baud, framing, and FIFO.",
+      "role": "A baud-rate generator, a transmitter, and an oversampling receiver. Data bits, parity, and stop bits are configurable. It has transmit and receive FIFOs, error flags, and optional RTS/CTS."
     }
   ]
 }
