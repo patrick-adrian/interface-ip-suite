@@ -15,8 +15,10 @@ class pcie_tlp_rx_kinds_test extends pcie_tlp_rx_base_test;
         super.new(name, env);
     endfunction
 
-    // Fmt/Type table of PCI Express Base Specification Revision 3.0.
-    // Returns TLP_UNDEF for combinations the table does not define.
+    // Fmt/Type table of PCI Express Base Specification Revision 6.0, Non-Flit
+    // Mode. Returns TLP_UNDEF for combinations the table does not define,
+    // and for the deprecated TCfgRd (Fmt 000b, Type 1_1011), which a
+    // receiver without Trusted Configuration Space treats as Malformed.
     static function tlp_kind_e spec_kind(logic [2:0] fmt, logic [4:0] t);
         if (fmt == 3'b100) return pcie_pkg::TLP_PREFIX;
         if (t[4:3] == 2'b10) begin                              // Msg / MsgD, any routing
@@ -41,6 +43,7 @@ class pcie_tlp_rx_kinds_test extends pcie_tlp_rx_base_test;
             {3'b010, 5'b01100}, {3'b011, 5'b01100}: return pcie_pkg::TLP_FETCHADD;
             {3'b010, 5'b01101}, {3'b011, 5'b01101}: return pcie_pkg::TLP_SWAP;
             {3'b010, 5'b01110}, {3'b011, 5'b01110}: return pcie_pkg::TLP_CAS;
+            {3'b010, 5'b11011}, {3'b011, 5'b11011}: return pcie_pkg::TLP_DMWR;
             default:                                return pcie_pkg::TLP_UNDEF;
         endcase
     endfunction

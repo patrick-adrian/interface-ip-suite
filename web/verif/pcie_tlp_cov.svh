@@ -31,13 +31,13 @@ class pcie_tlp_cov;
         cp_kind        = cg.add_point("kind", kinds);
         // Kinds that exist in both header formats
         x_kind_hdr     = cg.add_cross("kind_x_header_size",
-                                      '{"MRD", "MRDLK", "MWR", "FETCHADD", "SWAP", "CAS"},
+                                      '{"MRD", "MRDLK", "MWR", "FETCHADD", "SWAP", "CAS", "DMWR"},
                                       '{"3DW", "4DW"});
         cp_tc          = cg.add_point("traffic_class", tcs);
         cp_attr        = cg.add_point("attr_ro_ns", '{"00", "01", "10", "11"});
-        cp_flags       = cg.add_point("dw0_flags", '{"TD", "EP", "TH", "LN", "IDO"});
+        cp_flags       = cg.add_point("dw0_flags", '{"TD", "EP", "TH", "RSVD_17", "IDO", "T9", "T8"});
         cp_msg_routing = cg.add_point("message_routing", routes);
-        cp_cpl_status  = cg.add_point("completion_status", '{"SC", "UR", "CRS", "CA"});
+        cp_cpl_status  = cg.add_point("completion_status", '{"SC", "UR", "RRS", "CA"});
     endfunction
 
     function void sample(pcie_tlp_pkt p);
@@ -50,22 +50,25 @@ class pcie_tlp_cov;
         if (!pcie_tlp_is_defined(k)) return;
 
         if (k inside {pcie_pkg::TLP_MRD, pcie_pkg::TLP_MRDLK, pcie_pkg::TLP_MWR,
-                      pcie_pkg::TLP_FETCHADD, pcie_pkg::TLP_SWAP, pcie_pkg::TLP_CAS})
+                      pcie_pkg::TLP_FETCHADD, pcie_pkg::TLP_SWAP, pcie_pkg::TLP_CAS,
+                      pcie_pkg::TLP_DMWR})
             x_kind_hdr.sample(ip_covergroup::cross_key(kn, fmt[0] ? "4DW" : "3DW"));
         cp_tc.sample($sformatf("TC%0d", dw0[22:20]));
         cp_attr.sample($sformatf("%b", dw0[13:12]));
         if (dw0[15]) cp_flags.sample("TD");
         if (dw0[14]) cp_flags.sample("EP");
         if (dw0[16]) cp_flags.sample("TH");
-        if (dw0[17]) cp_flags.sample("LN");
+        if (dw0[17]) cp_flags.sample("RSVD_17");
         if (dw0[18]) cp_flags.sample("IDO");
+        if (dw0[23]) cp_flags.sample("T9");
+        if (dw0[19]) cp_flags.sample("T8");
         if (k == pcie_pkg::TLP_MSG || k == pcie_pkg::TLP_MSGD)
             cp_msg_routing.sample($sformatf("ROUTE_%03b", dw0[26:24]));
         if (k inside {pcie_pkg::TLP_CPL, pcie_pkg::TLP_CPLD, pcie_pkg::TLP_CPLLK, pcie_pkg::TLP_CPLDLK}) begin
             case (p.dw(1)[15:13])
                 3'b000:  cp_cpl_status.sample("SC");
                 3'b001:  cp_cpl_status.sample("UR");
-                3'b010:  cp_cpl_status.sample("CRS");
+                3'b010:  cp_cpl_status.sample("RRS");
                 3'b100:  cp_cpl_status.sample("CA");
                 default: cp_cpl_status.sample($sformatf("RESERVED_%03b", p.dw(1)[15:13]));
             endcase

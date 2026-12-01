@@ -3,17 +3,22 @@
 //  Intent:       The receiver checks the specification makes optional, each
 //                expected as an error when CHECK_OPTIONAL = 1 and as no
 //                error when it is 0:
-//                  - I/O and Configuration Request fields: TC, Attr, AT,
-//                    Length, Last DW BE, for all six request types
+//                  - I/O and Configuration Request fields: TC, Attr,
+//                    Length, Last DW BE, for all six request types; AT is
+//                    never checked
 //                  - Byte enables: every First/Last DW BE pair for Memory
 //                    Requests of 1 DW, 2 DW QW-aligned, 2 DW not aligned,
 //                    and 3 DW
+//                  - Steering Tag in place of byte enables: every ST[7:0]
+//                    value on Memory Read, Read Locked, and DMWr Requests
+//                    with TH set is legal; Memory Writes with TH set keep
+//                    their byte enables
 //                  - 4-KB boundary: accesses ending exactly at a page end
 //                    (legal) and one DW past it, for several lengths
 //                  - priority among the three
-//                Reserved bits must not be checked: TLPs with reserved DW0
-//                bits set, and I/O and Configuration Requests with Attr[2]
-//                or TH set, parse without error.
+//                Reserved bits must not be checked: TLPs with Tag[9:8] and
+//                the reserved DW0 bit 17 set, and I/O and Configuration
+//                Requests with Attr[2] or TH set, parse without error.
 //==============================================================================
 
 class pcie_tlp_rx_optional_test extends pcie_tlp_rx_base_test;
@@ -45,6 +50,8 @@ class pcie_tlp_rx_optional_test extends pcie_tlp_rx_base_test;
         pcie_tlp_txn t;
         tlp_kind_e   iocfg[6] = '{pcie_pkg::TLP_IORD, pcie_pkg::TLP_IOWR, pcie_pkg::TLP_CFGRD0,
                                   pcie_pkg::TLP_CFGWR0, pcie_pkg::TLP_CFGRD1, pcie_pkg::TLP_CFGWR1};
+        tlp_kind_e   mem[3]   = '{pcie_pkg::TLP_MRD, pcie_pkg::TLP_MWR, pcie_pkg::TLP_DMWR};
+        tlp_kind_e   st_kinds[3] = '{pcie_pkg::TLP_MRD, pcie_pkg::TLP_MRDLK, pcie_pkg::TLP_DMWR};
         int unsigned klens[5] = '{2, 3, 16, 255, 1024};
 
         // I/O and Configuration Request field rules
@@ -61,7 +68,8 @@ class pcie_tlp_rx_optional_test extends pcie_tlp_rx_base_test;
                     end
                     default: t.hdr_dw[1][7:4] = 4'($urandom_range(1, 15));
                 endcase
-                send_expect(t, iocfg[i], opt(pcie_pkg::TLP_ERR_IO_CFG), $sformatf("field %0d", field));
+                send_expect(t, iocfg[i], (field == 2) ? pcie_pkg::TLP_ERR_NONE : opt(pcie_pkg::TLP_ERR_IO_CFG),
+                            (field == 2) ? "AT not checked" : $sformatf("field %0d", field));
             end
             // Reserved for these requests, so not checked
             t = tlp(iocfg[i]);
@@ -70,12 +78,13 @@ class pcie_tlp_rx_optional_test extends pcie_tlp_rx_base_test;
             send_expect(t, iocfg[i], pcie_pkg::TLP_ERR_NONE, "Attr[2] and TH set");
         end
 
-        // Reserved DW0 bits on every defined kind
+        // Tag[9:8] and the reserved DW0 bit on every defined kind
         for (int k = 0; k < PCIE_TLP_NUM_KINDS - 2; k++) begin
             t = tlp(tlp_kind_e'(k), 1, (tlp_kind_e'(k) == pcie_pkg::TLP_CAS) ? 2 : 1);
-            t.rsvd_23 = 1;
-            t.rsvd_19 = 1;
-            send_expect(t, tlp_kind_e'(k), pcie_pkg::TLP_ERR_NONE, "reserved DW0 bits set");
+            t.t9      = 1;
+            t.t8      = 1;
+            t.rsvd_17 = 1;
+            send_expect(t, tlp_kind_e'(k), pcie_pkg::TLP_ERR_NONE, "Tag[9:8] and DW0 bit 17 set");
         end
 
         // Byte enables: all 256 pairs for four request shapes
@@ -84,7 +93,7 @@ class pcie_tlp_rx_optional_test extends pcie_tlp_rx_base_test;
             bit          qw   = (shape == 1);
             for (int f = 0; f < 16; f++) begin
                 for (int l = 0; l < 16; l++) begin
-                    t = mem_at((f + l) % 2 ? pcie_pkg::TLP_MRD : pcie_pkg::TLP_MWR, l % 3 == 0, len,
+                    t = mem_at(mem[(f + l) % 3], l % 3 == 0, len,
                                qw ? 2 * $urandom_range(0, 400) : 2 * $urandom_range(0, 400) + 1);
                     t.hdr_dw[1][7:0] = {4'(l), 4'(f)};
                     send_expect(t, t.kind(),
@@ -94,6 +103,29 @@ class pcie_tlp_rx_optional_test extends pcie_tlp_rx_base_test;
                 end
             end
         end
+
+        // TH set: Memory Read and DMWr Requests carry ST[7:0] in the
+        // byte-enable byte, so every value is legal
+        foreach (st_kinds[i]) begin
+            for (int st = 0; st < 256; st++) begin
+                int unsigned len = 1 + st % 3;
+                t = mem_at(st_kinds[i], st % 2, len, 2 * $urandom_range(0, 400) + 1);
+                t.th = 1;
+                t.set_addr(t.addr(), 2'($urandom));
+                t.hdr_dw[1][7:0] = 8'(st);
+                send_expect(t, st_kinds[i], pcie_pkg::TLP_ERR_NONE, $sformatf("TH, ST %02h, len %0d", st, len));
+            end
+        end
+        // A Memory Write keeps its byte enables with TH set (ST is in the Tag byte)
+        t = mem_at(pcie_pkg::TLP_MWR, 0, 3, 1);
+        t.th = 1;
+        t.hdr_dw[1][7:0] = 8'h05;
+        send_expect(t, pcie_pkg::TLP_MWR, opt(pcie_pkg::TLP_ERR_BYTE_EN), "MWr with TH, Last DW BE 0");
+        // The 4-KB rule still applies with TH set
+        t = mem_at(pcie_pkg::TLP_MRD, 1, 8, 1020);
+        t.th = 1;
+        t.hdr_dw[1][7:0] = 8'h00;
+        send_expect(t, pcie_pkg::TLP_MRD, opt(pcie_pkg::TLP_ERR_4KB), "MRd with TH crosses");
 
         // 4-KB boundary
         foreach (klens[i]) begin
@@ -106,6 +138,8 @@ class pcie_tlp_rx_optional_test extends pcie_tlp_rx_base_test;
         end
         t = mem_at(pcie_pkg::TLP_MRDLK, 0, 8, 1020);
         send_expect(t, pcie_pkg::TLP_MRDLK, opt(pcie_pkg::TLP_ERR_4KB), "MRdLk crosses");
+        t = mem_at(pcie_pkg::TLP_DMWR, 1, 4, 1022);
+        send_expect(t, pcie_pkg::TLP_DMWR, opt(pcie_pkg::TLP_ERR_4KB), "DMWr crosses");
 
         // Priority among optional checks
         t = tlp(pcie_pkg::TLP_CFGWR1);

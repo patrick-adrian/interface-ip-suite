@@ -95,7 +95,8 @@ class pcie_tlp_rx_base_test;
 
     function bit inject(pcie_tlp_txn t, tlp_err_e e);
         tlp_kind_e   k = t.kind();
-        bit          is_mem = k inside {pcie_pkg::TLP_MRD, pcie_pkg::TLP_MRDLK, pcie_pkg::TLP_MWR};
+        bit          is_mem = k inside {pcie_pkg::TLP_MRD, pcie_pkg::TLP_MRDLK, pcie_pkg::TLP_MWR,
+                                        pcie_pkg::TLP_DMWR};
         bit          is_iocfg = k inside {pcie_pkg::TLP_IORD, pcie_pkg::TLP_IOWR,
                                           pcie_pkg::TLP_CFGRD0, pcie_pkg::TLP_CFGWR0,
                                           pcie_pkg::TLP_CFGRD1, pcie_pkg::TLP_CFGWR1};
@@ -131,11 +132,10 @@ class pcie_tlp_rx_base_test;
             end
             pcie_pkg::TLP_ERR_IO_CFG: begin
                 if (!is_iocfg) return 0;
-                case ($urandom_range(0, 4))
+                case ($urandom_range(0, 3))
                     0: t.tc      = 3'($urandom_range(1, 7));
                     1: t.attr    = 2'($urandom_range(1, 3));
-                    2: t.at      = 2'($urandom_range(1, 3));
-                    3: begin
+                    2: begin
                         len = $urandom_range(2, 4);
                         t.set_len(len);
                         if (t.has_data()) t.fill_payload(len);
@@ -144,7 +144,7 @@ class pcie_tlp_rx_base_test;
                 endcase
             end
             pcie_pkg::TLP_ERR_BYTE_EN: begin
-                if (!is_mem) return 0;
+                if (!is_mem || t.be_is_st()) return 0;
                 len = t.len_dw();
                 if (len == 1) begin
                     t.hdr_dw[1][7:4] = 4'($urandom_range(1, 15));

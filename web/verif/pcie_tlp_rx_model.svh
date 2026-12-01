@@ -52,7 +52,7 @@ class pcie_tlp_rx_model;
         logic [2:0]  fmt = dw0[31:29];
         logic [3:0]  first_be, last_be;
         logic [63:0] addr, last_byte;
-        bit          defined, is_mem, is_iocfg;
+        bit          defined, is_mem, is_iocfg, is_st;
         bit          io_bad, be_bad, kb_bad;
         int unsigned avail;
 
@@ -79,21 +79,31 @@ class pcie_tlp_rx_model;
         first_be = p.dw(1)[3:0];
         last_be  = p.dw(1)[7:4];
         addr     = (e.hdr_dw == 4) ? {p.dw(2), p.dw(3)[31:2], 2'b00} : {32'h0, p.dw(2)[31:2], 2'b00};
-        is_mem   = e.kind inside {pcie_pkg::TLP_MRD, pcie_pkg::TLP_MRDLK, pcie_pkg::TLP_MWR};
+        is_mem   = e.kind inside {pcie_pkg::TLP_MRD, pcie_pkg::TLP_MRDLK, pcie_pkg::TLP_MWR,
+                                  pcie_pkg::TLP_DMWR};
         is_iocfg = e.kind inside {pcie_pkg::TLP_IORD, pcie_pkg::TLP_IOWR,
                                   pcie_pkg::TLP_CFGRD0, pcie_pkg::TLP_CFGWR0,
                                   pcie_pkg::TLP_CFGRD1, pcie_pkg::TLP_CFGWR1};
+        // TH set on a Memory Read or DMWr Request: DW1 bits [7:0] are ST[7:0]
+        is_st    = dw0[16] && (e.kind inside {pcie_pkg::TLP_MRD, pcie_pkg::TLP_MRDLK, pcie_pkg::TLP_DMWR});
         io_bad = 0; be_bad = 0; kb_bad = 0;
 
         if (is_iocfg) begin
-            // "Memory, I/O, and Configuration Request Rules": I/O and Configuration Requests
+            // "Memory, I/O, and Configuration Request Rules": I/O and Configuration
+            // Requests. AT is not checked (receivers are not encouraged to).
             if (dw0[22:20] != 0)  begin io_bad = 1; e.opt_rules.push_back("IOCFG_TC"); end
             if (dw0[13:12] != 0)  begin io_bad = 1; e.opt_rules.push_back("IOCFG_ATTR"); end
-            if (dw0[11:10] != 0)  begin io_bad = 1; e.opt_rules.push_back("IOCFG_AT"); end
+            if (dw0[11:10] != 0)  e.opt_rules.push_back("IOCFG_AT_NOT_CHECKED");
             if (dw0[9:0] != 1)    begin io_bad = 1; e.opt_rules.push_back("IOCFG_LENGTH"); end
             if (last_be != 0)     begin io_bad = 1; e.opt_rules.push_back("IOCFG_LAST_BE"); end
         end
-        if (is_mem || is_iocfg) begin
+        if (is_st) begin
+            // "First/Last DW Byte Enables Rules": no byte enables to check. Noted
+            // when the Steering Tag would break the rules if read as byte enables.
+            if ((e.len_dw == 1 && last_be != 0) ||
+                (e.len_dw > 1 && (first_be == 0 || last_be == 0)))
+                e.opt_rules.push_back("BE_ST_NOT_CHECKED");
+        end else if (is_mem || is_iocfg) begin
             // "First/Last DW Byte Enables Rules"
             if (e.len_dw == 1) begin
                 if (last_be != 0) begin be_bad = 1; e.opt_rules.push_back("BE_LEN1_LAST_NONZERO"); end

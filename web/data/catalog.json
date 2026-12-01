@@ -211,7 +211,7 @@
       "name": "PCIe TLP receive parser",
       "shortName": "TLP receive parser",
       "status": "active",
-      "summary": "pcie_tlp_rx: decodes TLPs from a 64/128/256-bit stream, applies the Malformed TLP checks, and forwards payload realigned to lane 0 with the header as sideband. Verified in Verilator against PCIe Base Spec Revision 3.0 rules cited by section title (spec document not obtained).",
+      "summary": "pcie_tlp_rx: decodes TLPs from a 64/128/256-bit stream, applies the Malformed TLP checks, and forwards payload realigned to lane 0 with the header as sideband. Verified in Verilator against PCIe Base Spec Revision 6.0 Non-Flit Mode, with rules checked against the document.",
       "role": "First block on the receive side. It decodes each TLP's Fmt/Type into a TLP kind and checks the Malformed TLP rules (undefined Fmt/Type, Length against the payload, Max_Payload_Size, digest presence). It moves the header to sideband, strips any digest, and realigns the payload to lane 0. Payload is forwarded cut-through, with the error code reported on the last beat.",
       "sources": [
         { "path": "rtl/pcie_tlp_rx.sv", "label": "RTL · pcie_tlp_rx.sv" },

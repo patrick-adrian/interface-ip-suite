@@ -109,6 +109,7 @@ module pcie_tlp_rx #(
                     pcie_pkg::TYPE_FETCHADD: k = pcie_pkg::TLP_FETCHADD;
                     pcie_pkg::TYPE_SWAP:     k = pcie_pkg::TLP_SWAP;
                     pcie_pkg::TYPE_CAS:      k = pcie_pkg::TLP_CAS;
+                    pcie_pkg::TYPE_DMWR:     k = pcie_pkg::TLP_DMWR;
                     default:                 k = pcie_pkg::TLP_UNDEF;
                 endcase
             end
@@ -118,6 +119,7 @@ module pcie_tlp_rx #(
                     pcie_pkg::TYPE_FETCHADD: k = pcie_pkg::TLP_FETCHADD;
                     pcie_pkg::TYPE_SWAP:     k = pcie_pkg::TLP_SWAP;
                     pcie_pkg::TYPE_CAS:      k = pcie_pkg::TLP_CAS;
+                    pcie_pkg::TYPE_DMWR:     k = pcie_pkg::TLP_DMWR;
                     default: begin
                         if (tlp_type[4:3] == pcie_pkg::TYPE_MSG_HI) k = pcie_pkg::TLP_MSGD;
                     end
@@ -225,7 +227,7 @@ module pcie_tlp_rx #(
     logic [15:0]          total_dw;
     logic [2:0]           mps_enc;
     logic [10:0]          mps_dw;
-    logic                 is_mem, is_iocfg, first_contig, last_contig;
+    logic                 is_mem, is_iocfg, be_is_st, first_contig, last_contig;
     logic                 mps_err, io_cfg_err, be_err, kb_err;
     pcie_pkg::tlp_err_e   err_hdr, err_fin;
 
@@ -233,20 +235,27 @@ module pcie_tlp_rx #(
     assign mps_enc  = (cfg_max_payload_i > 3'd5) ? 3'd5 : cfg_max_payload_i;
     assign mps_dw   = 11'd32 << mps_enc;
 
-    assign is_mem   = kind inside {pcie_pkg::TLP_MRD, pcie_pkg::TLP_MRDLK, pcie_pkg::TLP_MWR};
+    assign is_mem   = kind inside {pcie_pkg::TLP_MRD, pcie_pkg::TLP_MRDLK, pcie_pkg::TLP_MWR,
+                                   pcie_pkg::TLP_DMWR};
     assign is_iocfg = kind inside {pcie_pkg::TLP_IORD, pcie_pkg::TLP_IOWR,
                                    pcie_pkg::TLP_CFGRD0, pcie_pkg::TLP_CFGWR0,
                                    pcie_pkg::TLP_CFGRD1, pcie_pkg::TLP_CFGWR1};
+    // Memory Read and DMWr Requests with TH set carry ST[7:0] where the byte
+    // enables would be, so there are no byte enables to check.
+    assign be_is_st = dw0.th && (kind inside {pcie_pkg::TLP_MRD, pcie_pkg::TLP_MRDLK,
+                                              pcie_pkg::TLP_DMWR});
 
     assign first_contig = dw1.first_be inside {4'b1111, 4'b1110, 4'b1100, 4'b1000};
     assign last_contig  = dw1.last_be  inside {4'b1111, 4'b0111, 4'b0011, 4'b0001};
 
+    // AT is not checked on I/O and Configuration Requests: the specification
+    // says receivers are not required or encouraged to.
     assign mps_err    = fmt_ok && has_data && (len_dw > mps_dw);
-    assign io_cfg_err = is_iocfg && (dw0.tc != '0 || dw0.attr != '0 || dw0.at != '0 ||
+    assign io_cfg_err = is_iocfg && (dw0.tc != '0 || dw0.attr != '0 ||
                                      dw0.length != 10'd1 || dw1.last_be != '0);
     always_comb begin
         be_err = 1'b0;
-        if (is_mem || is_iocfg) begin
+        if ((is_mem && !be_is_st) || is_iocfg) begin
             if (len_dw == 11'd1) begin
                 be_err = (dw1.last_be != '0);
             end else if (dw1.first_be == '0 || dw1.last_be == '0) begin

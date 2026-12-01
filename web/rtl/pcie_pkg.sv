@@ -5,10 +5,11 @@
 //                field layouts, Fmt/Type encodings, the decoded TLP kind,
 //                and receive error codes.
 //
-//  Reference:    PCI Express Base Specification, Revision 3.0, "Transaction
-//                Layer Specification": "Common Packet Header Fields",
-//                "Memory, I/O, and Configuration Request Rules",
-//                "Completion Rules". See docs/protocol_references.md.
+//  Reference:    PCI Express Base Specification, Revision 6.0, Non-Flit Mode,
+//                "Transaction Layer Specification": "Common Packet Header
+//                Fields for Non-Flit Mode", "Memory, I/O, and Configuration
+//                Request Rules", "Completion Rules". See
+//                docs/protocol_references.md.
 //
 //  Bit numbering: a header DW is held as a 32-bit word whose bits [31:24]
 //  are the first byte of that DW on the link (the byte the specification
@@ -25,16 +26,16 @@ package pcie_pkg;
     // Header DW layouts (spec bit numbering, see above)
     //--------------------------------------------------------------------------
 
-    // DW0, common to all TLPs ("Common Packet Header Fields"). Bits 23 and 19
-    // are Reserved in Revision 3.0 (later revisions use them as Tag[9:8]).
+    // DW0, common to all Non-Flit Mode TLPs ("Common Packet Header Fields for
+    // Non-Flit Mode").
     typedef struct packed {
         logic [2:0] fmt;
         logic [4:0] tlp_type;
-        logic       rsvd_23;
+        logic       t9;         // Tag[9] (10-bit Tags)
         logic [2:0] tc;
-        logic       rsvd_19;
+        logic       t8;         // Tag[8] (10-bit Tags)
         logic       attr2;      // Attr[2], ID-Based Ordering
-        logic       ln;         // Lightweight Notification
+        logic       rsvd_17;    // Reserved; formerly Lightweight Notification (LN)
         logic       th;         // TLP Processing Hints present
         logic       td;         // TLP Digest (ECRC) present
         logic       ep;         // Poisoned
@@ -43,7 +44,9 @@ package pcie_pkg;
         logic [9:0] length;     // Payload length in DW; 0 encodes 1024
     } tlp_dw0_t;
 
-    // DW1 of Memory, I/O, Configuration, and AtomicOp Requests.
+    // DW1 of Memory, I/O, Configuration, AtomicOp, and DMWr Requests. Tag[9:8]
+    // are DW0 bits T9 and T8. In Memory Read and DMWr Requests with TH set,
+    // the byte-enable byte carries ST[7:0] instead.
     typedef struct packed {
         logic [15:0] requester_id;
         logic [7:0]  tag;
@@ -96,12 +99,13 @@ package pcie_pkg;
     localparam logic [4:0] TYPE_FETCHADD   = 5'b0_1100;
     localparam logic [4:0] TYPE_SWAP       = 5'b0_1101;
     localparam logic [4:0] TYPE_CAS        = 5'b0_1110;
+    localparam logic [4:0] TYPE_DMWR       = 5'b1_1011; // DMWr with data; deprecated TCfgRd without
     localparam logic [1:0] TYPE_MSG_HI     = 2'b10;     // Msg, MsgD: Type = 1_0rrr (rrr = routing)
 
     // Completion Status ("Completion Rules").
     localparam logic [2:0] CPL_SC          = 3'b000;
     localparam logic [2:0] CPL_UR          = 3'b001;
-    localparam logic [2:0] CPL_CRS         = 3'b010;
+    localparam logic [2:0] CPL_RRS         = 3'b010;    // Request Retry Status (CRS before 6.0)
     localparam logic [2:0] CPL_CA          = 3'b100;
 
     //--------------------------------------------------------------------------
@@ -126,8 +130,9 @@ package pcie_pkg;
         TLP_FETCHADD = 5'd15,
         TLP_SWAP     = 5'd16,
         TLP_CAS      = 5'd17,
-        TLP_PREFIX   = 5'd18,   // Fmt = 100b: a TLP Prefix leads the TLP
-        TLP_UNDEF    = 5'd19    // Reserved Fmt, or Fmt/Type combination not defined
+        TLP_DMWR     = 5'd18,   // Deferrable Memory Write
+        TLP_PREFIX   = 5'd19,   // Fmt = 100b: a TLP Prefix leads the TLP
+        TLP_UNDEF    = 5'd20    // Reserved Fmt, or Fmt/Type combination not defined
     } tlp_kind_e;
 
     //--------------------------------------------------------------------------
