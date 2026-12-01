@@ -36,7 +36,7 @@ next. Details in [../axi/README.md](../axi/README.md).
 
 Taken before JTAG, Ethernet, and USB at the project owner's request; Phase 1
 resumes at Milestone 1.2. Specification: PCIe Base Specification Revision
-3.0, **not obtained** (see [protocol_references.md](protocol_references.md)).
+6.0, Non-Flit Mode (see [protocol_references.md](protocol_references.md)).
 PHY boundary, TLP stream format, and details: [../pcie/README.md](../pcie/README.md).
 
 | Milestone | Deliverable | Status |

@@ -3,10 +3,9 @@
 **Status: Phase 5 started.** The first block, `pcie_tlp_rx`, is verified in
 Verilator; see [docs/roadmap.md](../docs/roadmap.md).
 
-Built against the PCI Express Base Specification, **Revision 3.0**. The
-specification is available to PCI-SIG members only, and a copy has not been
-available so far: rules are cited by section title and must be checked
-against the document before compliance is claimed (see
+Built against the PCI Express Base Specification, **Revision 6.0, Non-Flit
+Mode**. Rules are cited by section title and have been checked against the
+document; Flit Mode is not supported (see
 [docs/protocol_references.md](../docs/protocol_references.md)).
 
 ```
@@ -81,8 +80,9 @@ enforces it.
 - **Shared definitions** in `pcie_pkg`: header DW layouts in the
   specification's bit numbering, Fmt/Type encodings, the decoded TLP kind,
   and receive error codes.
-- **Revision 3.0 field meanings.** DW0 bits 23 and 19 are Reserved (later
-  revisions use them for 10-bit tags) and are never checked.
+- **Non-Flit Mode only.** TLP headers use the Non-Flit Mode format. DW0
+  bits 23 and 19 are Tag[9:8] (10-bit Tags); Flit Mode headers, OHC, and
+  14-bit Tags are out of scope.
 
 ## Verification IP
 

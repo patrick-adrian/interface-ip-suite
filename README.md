@@ -16,7 +16,7 @@ mutation list (see [docs/verification_strategy.md](docs/verification_strategy.md
 | Block | Family | Description | Status |
 |---|---|---|---|
 | `axil_regbank` | AXI4-Lite | Subordinate with `NUM_REGS` registers, per-bit RW/RO | Verified in Verilator (see [report](reports/axil_regbank.md)) |
-| `pcie_tlp_rx` | PCIe | Receive TLP parser: decode, Malformed TLP checks, payload realignment | Verified in Verilator (see [report](reports/pcie_tlp_rx.md)); specification document not obtained |
+| `pcie_tlp_rx` | PCIe | Receive TLP parser: decode, Malformed TLP checks, payload realignment | Verified in Verilator (see [report](reports/pcie_tlp_rx.md)) against PCIe Base Specification 6.0, Non-Flit Mode |
 | `pcie_tlp_tx` | PCIe | TLP formatter | Planned, next |
 | AXI4-Lite manager, interconnect | AXI4-Lite | | Paused (manager was next) |
 | AXI4, AXI4-Stream | AXI | | Planned |

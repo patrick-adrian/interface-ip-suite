@@ -12,18 +12,22 @@ header as sideband.
 
 ## Specification
 
-PCI Express Base Specification, **Revision 3.0** (PCI-SIG), chapter
-"Transaction Layer Specification". The specification is available to PCI-SIG
-members only, and **a copy was not available while this block was written**.
-Rules are cited by section title from the publicly known structure of
-Revision 3.0 and must be checked against the document before compliance is
-claimed (see [protocol_references.md](../../../docs/protocol_references.md)).
-Anything not traced to a cited rule is labeled a design choice.
+PCI Express Base Specification, **Revision 6.0** (PCI-SIG), **Non-Flit
+Mode**, chapter "Transaction Layer Specification". Rules are cited by
+section title and were checked against the document on 2026-12-01 (see
+[protocol_references.md](../../../docs/protocol_references.md)). Flit Mode,
+which uses a different header format, is not supported. Anything not traced
+to a cited rule is labeled a design choice.
+
+The block was first written against Revision 3.0 without the document. The
+check against 6.0 changed three things: DMWr is decoded, byte enables are
+not checked where they carry a Steering Tag, and AT is no longer checked on
+I/O and Configuration Requests.
 
 ## Features
 
-- Decodes every Fmt/Type combination defined in Revision 3.0 (18 TLP kinds),
-  and identifies TLP Prefixes and undefined encodings.
+- Decodes every Fmt/Type combination defined in Revision 6.0 Non-Flit Mode
+  (19 TLP kinds), and identifies TLP Prefixes and undefined encodings.
 - 64-, 128-, or 256-bit stream (2, 4, or 8 DW lanes); 3- and 4-DW headers;
   payloads of 1 to 1024 DW; optional TLP Digest.
 - Mandatory Malformed TLP checks: TLP size against header, Length, and
@@ -50,7 +54,7 @@ supported (design choice).
 |---|---|---|---|
 | `clk_i` | in | 1 | Clock |
 | `rst_ni` | in | 1 | Active-low reset: assert asynchronously, release synchronously |
-| `cfg_max_payload_i` | in | 3 | Max_Payload_Size field of the Device Control register. Change only while no TLP is in progress |
+| `cfg_max_payload_i` | in | 3 | The receiver's Rx_MPS_Limit as a Max_Payload_Size encoding (the Device Control register field, or Max_Payload_Size Supported when Rx_MPS_Fixed is set; "TLPs with Data Payloads - Rules" covers Multi-Function Devices). Change only while no TLP is in progress |
 | `s_tlp_tvalid`, `s_tlp_tready` | in, out | 1 | Input handshake |
 | `s_tlp_tdata` | in | `DATA_W` | Input data, byte `k` of the beat at `[8k +: 8]` |
 | `s_tlp_tkeep` | in | `N` | One bit per DW |
@@ -76,7 +80,8 @@ The stream lanes are in link byte order, so each header DW is the
 byte-reversed lane. Header DWs the TLP did not contain read as 0. DW3 reads
 as 0 when Fmt gives a 3-DW header, since that DW is payload.
 
-`m_tlp_kind` is the decoded Fmt/Type ("Common Packet Header Fields"):
+`m_tlp_kind` is the decoded Fmt/Type ("Common Packet Header Fields for
+Non-Flit Mode"):
 
 | Fmt | Type | Kind |
 |---|---|---|
@@ -90,8 +95,19 @@ as 0 when Fmt gives a 3-DW header, since that DW is payload.
 | 000 / 010 | 0 1010 | `TLP_CPL` / `TLP_CPLD` |
 | 000 / 010 | 0 1011 | `TLP_CPLLK` / `TLP_CPLDLK` |
 | 010, 011 | 0 1100 / 0 1101 / 0 1110 | `TLP_FETCHADD` / `TLP_SWAP` / `TLP_CAS` |
+| 010, 011 | 1 1011 | `TLP_DMWR` (Deferrable Memory Write) |
 | 100 | any | `TLP_PREFIX` |
 | other | | `TLP_UNDEF` |
+
+Fmt 000 with Type 1 1011 is the deprecated TCfgRd. The specification says a
+receiver that does not implement Trusted Configuration Space must treat it as
+Malformed, so it decodes as `TLP_UNDEF`.
+
+DMWr is decoded and checked like a Memory Write. Whether the consumer
+supports it is not this block's concern: a consumer without DMWr Completer
+support handles a well-formed DMWr as an Unsupported Request, and in some
+devices it is forbidden to treat one as Malformed ("Deferrable Memory
+Write").
 
 ## Checks
 
@@ -101,14 +117,14 @@ specification does not order them).
 
 | Code | Name | Rule | Spec section (title) | Receiver check |
 |---|---|---|---|---|
-| 1 | `TLP_ERR_PREFIX` | Fmt = 100b: the TLP starts with a TLP Prefix, which this block does not support | "TLP Prefix Rules" | Design choice: reported so the consumer can drop or handle it |
-| 2 | `TLP_ERR_FMT_TYPE` | Reserved Fmt (101b, 110b, 111b), or a Fmt/Type combination not defined | "Common Packet Header Fields", "Handling of Received TLPs" | Mandatory |
-| 3 | `TLP_ERR_TRUNCATED` | The TLP ends before its header does | "TLPs with Data Payloads - Rules", "TLP Digest Rules" (TLP size) | Mandatory (a separate code is a design choice) |
-| 4 | `TLP_ERR_MPS` | TLP with data whose Length exceeds Max_Payload_Size | "TLPs with Data Payloads - Rules" | Mandatory |
-| 5 | `TLP_ERR_LENGTH` | TLP size differs from header + payload (Length, for TLPs with data) + digest (TD) | "TLPs with Data Payloads - Rules", "TLP Digest Rules" | Mandatory |
-| 6 | `TLP_ERR_IO_CFG` | I/O or Configuration Request with TC ≠ 0, Attr[1:0] ≠ 0, AT ≠ 0, Length ≠ 1, or Last DW BE ≠ 0 | "Memory, I/O, and Configuration Request Rules" | Optional |
-| 7 | `TLP_ERR_BYTE_EN` | Memory, I/O, or Configuration Request: Length 1 with Last DW BE ≠ 0; Length > 1 with First or Last DW BE = 0; non-contiguous byte enables, except in a QW-aligned 2-DW Memory Request | "First/Last DW Byte Enables Rules" | Optional |
-| 8 | `TLP_ERR_4KB` | Memory Read, Read Locked, or Write whose address and length cross a 4-KB boundary | "Memory, I/O, and Configuration Request Rules" | Optional |
+| 1 | `TLP_ERR_PREFIX` | Fmt = 100b: the TLP starts with a TLP Prefix, which this block does not support | "Local TLP Prefix Processing", "End-End TLP Prefix Processing - Non-Flit Mode" | Mandatory for a receiver that supports no TLP Prefixes (with Extended Fmt Field Supported set) |
+| 2 | `TLP_ERR_FMT_TYPE` | Reserved Fmt (101b, 110b, 111b), a Fmt/Type combination not defined, or the deprecated TCfgRd | "Common Packet Header Fields for Non-Flit Mode", "Handling of Received TLPs" | Mandatory |
+| 3 | `TLP_ERR_TRUNCATED` | The TLP ends before its header does | "TLPs with Data Payloads - Rules", "TLP Digest Rules - Non-Flit Mode Only" (TLP size) | Mandatory (a separate code is a design choice) |
+| 4 | `TLP_ERR_MPS` | TLP with data whose Length exceeds the Rx_MPS_Limit | "TLPs with Data Payloads - Rules" | Mandatory |
+| 5 | `TLP_ERR_LENGTH` | TLP size differs from header + payload (Length, for TLPs with data) + digest (TD) | "TLPs with Data Payloads - Rules", "TLP Digest Rules - Non-Flit Mode Only" | Mandatory |
+| 6 | `TLP_ERR_IO_CFG` | I/O or Configuration Request with TC ≠ 0, Attr[1:0] ≠ 0, Length ≠ 1, or Last DW BE ≠ 0 | "Memory, I/O, and Configuration Request Rules" | Optional |
+| 7 | `TLP_ERR_BYTE_EN` | Memory (including DMWr), I/O, or Configuration Request: Length 1 with Last DW BE ≠ 0; Length > 1 with First or Last DW BE = 0; non-contiguous byte enables, except in a QW-aligned 2-DW Memory Request. Not applied where the byte carries a Steering Tag (below) | "First/Last DW Byte Enables Rules" | Optional |
+| 8 | `TLP_ERR_4KB` | Memory Read, Read Locked, Write, or DMWr whose address and length cross a 4-KB boundary | "Memory, I/O, and Configuration Request Rules" | Optional |
 
 Details:
 
@@ -116,12 +132,28 @@ Details:
   not used for any check (it is reserved for some kinds).
 - **Max_Payload_Size**: encodings 000b to 101b are 128 to 4096 bytes. The
   reserved encodings 110b and 111b are treated as 4096 bytes (design choice).
-- **Reserved bits are never checked**, including DW0 bits 23 and 19
-  (Revision 3.0), Attr[2] and TH on I/O and Configuration Requests.
+- **Reserved bits are never checked**, including DW0 bit 17 (formerly LN),
+  and Attr[2] and TH on I/O and Configuration Requests. DW0 bits 23 and 19
+  are Tag[9:8] and are passed through.
+- **Steering Tag**: in Memory Read, Memory Read Locked, and DMWr Requests
+  with TH set, DW1 bits [7:0] are ST[7:0] and the byte enables are implied
+  ("First/Last DW Byte Enables Rules", "TPH Rules"), so code 7 is not
+  checked for them. Treating Memory Read Locked as a Memory Read Request
+  here is an interpretation; the specification's type table names it
+  "Memory Read Request-Locked". Memory Writes carry ST in the Tag byte and
+  keep their byte enables.
+- **AT on I/O and Configuration Requests** must be 00b, but the
+  specification says receivers are "not required or encouraged to check
+  this", so it is not checked.
+- **Extended Fmt Field Supported** is assumed set, which is what makes
+  reserved Fmt values and unsupported TLP Prefixes Malformed (codes 1 and 2).
+  With the bit clear, the specification leaves TLPs with Fmt[2] set
+  undefined.
 - **Not checked** (passed through in `m_tlp_hdr` for the consumer): ECRC
   (the digest is stripped without checking, as allowed for receivers that do
-  not support ECRC, "TLP Digest Rules"); EP (Poisoned); Message Codes and
-  routing; Completion fields; AtomicOp operand sizes and alignment; TLP
+  not support ECRC, "TLP Digest Rules - Non-Flit Mode Only"); EP (Poisoned); Message Codes and
+  routing; Completion fields; AtomicOp operand sizes and alignment (a
+  Completer check); DMWr lengths supported; Max_Read_Request_Size; TLP
   Processing Hints; Requester ID and Tag.
 - With `CHECK_OPTIONAL = 0` the optional rules are not evaluated, and a TLP
   breaking only those rules is reported with code 0.
@@ -190,8 +222,8 @@ reusable TLP stream checker bound to both ports, block assertions (sideband
 constant within a TLP, payload count against Length, reset, buffer and flush
 rules), and functional coverage. Ten tests run on four configurations (64-,
 128-, and 256-bit streams, and 64-bit with the optional checks disabled), and
-21 injected RTL bugs are all detected. Evidence and limits are in the
+26 injected RTL bugs are all detected. Evidence and limits are in the
 [verification report](../../../reports/pcie_tlp_rx.md).
 
-Not covered yet: checks against the specification document itself (not
-available); a real data-link layer or hard IP upstream; synthesis; xsim.
+Not covered yet: Flit Mode; a real data-link layer or hard IP upstream;
+synthesis; xsim.

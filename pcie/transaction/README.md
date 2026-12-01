@@ -1,7 +1,7 @@
 # PCIe Transaction Layer
 
 Transaction layer blocks: TLP parsing and formation, built against the PCI
-Express Base Specification, Revision 3.0 (see
+Express Base Specification, Revision 6.0, Non-Flit Mode (see
 [../README.md](../README.md) for the family scope and the TLP stream format).
 
 | Block | Description | Datasheet | Status |

@@ -75,40 +75,48 @@ From IHI 0022 Issue H.c, as applied by `axil_regbank` and
 
 | Document | Revision | Access | Notes |
 |---|---|---|---|
-| PCI Express Base Specification (PCI-SIG) | **Revision 3.0** (pinned at Phase 5 start) | members; **not obtained** | Transaction layer (TLP); later DLLP, LTSSM |
+| PCI Express Base Specification (PCI-SIG) | **Revision 6.0** (6.0-1.0-PUB), Non-Flit Mode | members; obtained (local copy, not in the repository) | Transaction layer (TLP); later DLLP, LTSSM |
 | PCI Express M.2 Specification (PCI-SIG) | reference only | members | Form factor; no RTL |
 | Serial ATA specification (SATA-IO) | to pin | members | Link/transport layers, OOB |
 | Serial ATA AHCI specification (Intel) | 1.3.1 (to confirm) | public | If an AHCI host controller is built |
 | NVM Express Base Specification + NVMe over PCIe Transport Specification | to pin (2.x) | public (nvmexpress.org) | NVMe controller |
 
-Revision 3.0 was chosen because its transaction layer covers the TLP kinds
-needed by an endpoint (including AtomicOps and TLP Prefixes) while Gen1 to
-Gen3 links remain the common FPGA hard IP targets; later revisions add
-fields (for example 10-bit tags in DW0 bits 23 and 19, which are Reserved in
-3.0) whose support is not claimed.
+The pin was Revision 3.0 at Phase 5 start, when no copy was available. It
+moved to Revision 6.0 once a copy was obtained. Revision 6.0 keeps the
+earlier TLP format as **Non-Flit Mode** and adds Flit Mode, which uses a
+different header format and is required only at 64 GT/s. The suite
+implements Non-Flit Mode only. Flit Mode support is not claimed. Revision 7.0
+exists but has not been obtained, and compliance with it is not claimed.
 
-**The PCIe Base Specification is members-only and a copy has not been
-obtained**, an exception to the rule at the top of this page. Rule citations
-below are section titles from the publicly known structure of Revision 3.0.
-They have not been checked against the document, and no compliance with the
-specification is claimed until they are.
+The PDF is PCI-SIG copyrighted and is kept outside version control, under
+`docs/specs/pcie/` (git-ignored). Rules below were checked against it on
+2026-12-01.
+
+Differences from Revision 3.0 that affect the TLP format, as stated in 6.0:
+DW0 bits 23 and 19 are Tag[9] and Tag[8] (T9, T8); the former Lightweight
+Notification bit (DW0 bit 17) is Reserved; Fmt 010b/011b with Type 1_1011
+is the Deferrable Memory Write (DMWr), where it was a Trusted Configuration
+write before; Completion Status 010b is named Request Retry Status (RRS).
 
 ### PCIe rules used so far
 
-From Revision 3.0, "Transaction Layer Specification", as applied by
-`pcie_tlp_rx`:
+From Revision 6.0, "Transaction Layer Specification", Non-Flit Mode, as
+applied by `pcie_tlp_rx`:
 
 | Rule | Spec section (title) | Where checked |
 |---|---|---|
-| Fmt and Type encodings; Fmt 100b is a TLP Prefix; 101b to 111b reserved; Length 0 means 1024 DW | "Common Packet Header Fields" | `pcie_pkg`; `pcie_tlp_rx` decode; testbench `kinds` test against an independent table |
-| Undefined Fmt/Type values make a Malformed TLP; reserved fields are not checked by receivers | "Handling of Received TLPs" | Error code 2; reserved DW0 bits set in the `optional` test |
-| For TLPs with data, Length must match the payload size; receivers must check (Malformed TLP) | "TLPs with Data Payloads - Rules" | Error codes 3 and 5 |
-| Payload must not exceed Max_Payload_Size; receivers must check (Malformed TLP) | "TLPs with Data Payloads - Rules" | Error code 4 |
-| TD set means a TLP Digest is present; a TD value that does not match the TLP size is a Malformed TLP; receivers without ECRC support ignore the digest | "TLP Digest Rules" | Error code 5; digest stripped, not checked |
-| I/O and Configuration Requests: TC, Attr[1:0], AT = 0, Length = 1, Last DW BE = 0; optional, independently, reserved bits not checked | "Memory, I/O, and Configuration Request Rules" | Error code 6 (`CHECK_OPTIONAL`) |
-| Byte enable rules for Length 1 and > 1; contiguity; QW-aligned 2-DW exception; optional | "First/Last DW Byte Enables Rules" | Error code 7 (`CHECK_OPTIONAL`) |
-| Memory Requests must not cross a 4-KB boundary; optional check | "Memory, I/O, and Configuration Request Rules" | Error code 8 (`CHECK_OPTIONAL`) |
-| Max_Payload_Size encodings 000b to 101b (128 to 4096 bytes); 110b and 111b reserved | "Device Control Register" (in "PCI Express Capability Structure") | `cfg_max_payload_i` decode |
+| Fmt and Type encodings, including DMWr; Fmt 100b is a TLP Prefix; other Fmt values are Reserved; Length 0 means 1024 DW | "Common Packet Header Fields for Non-Flit Mode" | `pcie_pkg`; `pcie_tlp_rx` decode; testbench `kinds` test against an independent table |
+| Deprecated TCfgRd (Fmt 000b, Type 1_1011): a receiver that does not implement Trusted Configuration Space treats it as Malformed | "Common Packet Header Fields for Non-Flit Mode" (table footnote) | Error code 2 |
+| With Extended Fmt Field Supported set, reserved Fmt/Type encodings are Malformed; with Fmt[2] clear, undefined Type values are Malformed; Reserved fields are ignored by receivers | "Handling of Received TLPs" | Error code 2 (the block assumes Extended Fmt Field Supported is set); reserved and Tag[9:8] DW0 bits set in the `optional` test |
+| A Local TLP Prefix type the receiver does not support is Malformed (with Extended Fmt Field Supported set); an End-End TLP Prefix at a receiver that does not support them is Malformed | "Local TLP Prefix Processing"; "End-End TLP Prefix Processing - Non-Flit Mode" | Error code 1 |
+| For TLPs with data, Length must match the payload size; in Non-Flit Mode receivers must check (Malformed TLP) | "TLPs with Data Payloads - Rules" | Error codes 3 and 5 |
+| Payload must not exceed the receiver's Rx_MPS_Limit; receivers must check (Malformed TLP) | "TLPs with Data Payloads - Rules" | Error code 4 |
+| TD set means a TLP Digest is present; a TD value that does not match the TLP size is a Malformed TLP; receivers without ECRC checking ignore the digest | "TLP Digest Rules - Non-Flit Mode Only" | Error code 5; digest stripped, not checked |
+| I/O and Configuration Requests: TC = 0, Attr[1:0] = 0, Length = 1, Last DW BE = 0; optional, independently; TH and Attr[2] Reserved; AT = 0 but "receivers are not required or encouraged to check this" | "Memory, I/O, and Configuration Request Rules" | Error code 6 (`CHECK_OPTIONAL`); AT not checked |
+| Byte enable rules for Length 1 and > 1; contiguity; QW-aligned 2-DW exception; optional | "First/Last DW Byte Enables Rules" ("Byte Enable Rules for Non-Flit Mode") | Error code 7 (`CHECK_OPTIONAL`) |
+| Memory Read and DMWr Requests with TH set carry ST[7:0] in the byte-enable byte; byte enables are implied | "First/Last DW Byte Enables Rules"; "TPH Rules" | No byte-enable check for those requests |
+| Memory Requests must not cross a 4-KB boundary; optional check; not needed for AtomicOps | "Memory, I/O, and Configuration Request Rules" | Error code 8 (`CHECK_OPTIONAL`) |
+| Max_Payload_Size encodings 000b to 101b (128 to 4096 bytes); 110b and 111b Reserved | "Device Control Register" (in "PCI Express Capability Structure") | `cfg_max_payload_i` decode |
 | Message routing in Type[2:0] (Msg, MsgD) | "Message Request Rules" | Decode only (`TLP_MSG`, `TLP_MSGD`) |
 
 ## HDMI (Phase 7)

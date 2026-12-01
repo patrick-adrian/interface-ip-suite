@@ -61,10 +61,10 @@ file: pcie/transaction/rtl/pcie_tlp_rx.sv
 - be_err = (dw1.last_be != '0);
 + be_err = 1'b0;
 
-[M13] AT field not checked on IO and Configuration requests
+[M13] AT field checked on IO and Configuration requests (receivers are not encouraged to)
 file: pcie/transaction/rtl/pcie_tlp_rx.sv
-- assign io_cfg_err = is_iocfg && (dw0.tc != '0 || dw0.attr != '0 || dw0.at != '0 ||
-+ assign io_cfg_err = is_iocfg && (dw0.tc != '0 || dw0.attr != '0 ||
+- assign io_cfg_err = is_iocfg && (dw0.tc != '0 || dw0.attr != '0 ||
++ assign io_cfg_err = is_iocfg && (dw0.tc != '0 || dw0.attr != '0 || dw0.at != '0 ||
 
 [M14] Message decode checks only Type[4]
 file: pcie/transaction/rtl/pcie_tlp_rx.sv
@@ -105,3 +105,28 @@ file: pcie/transaction/rtl/pcie_tlp_rx.sv
 file: pcie/transaction/rtl/pcie_tlp_rx.sv
 - else if (beat_q != '1)    beat_q <= beat_q + 1'b1;
 + else                      beat_q <= beat_q + 1'b1;
+
+[M22] Steering Tag checked as byte enables on Memory Read and DMWr Requests with TH set
+file: pcie/transaction/rtl/pcie_tlp_rx.sv
+- if ((is_mem && !be_is_st) || is_iocfg) begin
++ if (is_mem || is_iocfg) begin
+
+[M23] TH exception also applied to Memory Writes (their byte enables go unchecked)
+file: pcie/transaction/rtl/pcie_tlp_rx.sv
+- assign be_is_st = dw0.th && (kind inside {pcie_pkg::TLP_MRD, pcie_pkg::TLP_MRDLK,
++ assign be_is_st = dw0.th && (kind inside {pcie_pkg::TLP_MRD, pcie_pkg::TLP_MRDLK, pcie_pkg::TLP_MWR,
+
+[M24] TH exception not applied to DMWr
+file: pcie/transaction/rtl/pcie_tlp_rx.sv
+- pcie_pkg::TLP_DMWR});
++ pcie_pkg::TLP_MRD});
+
+[M25] DMWr not treated as a Memory Request (no byte-enable or 4-KB checks)
+file: pcie/transaction/rtl/pcie_tlp_rx.sv
+- pcie_pkg::TLP_DMWR};
++ pcie_pkg::TLP_MWR};
+
+[M26] DMWr Type encoding wrong in the package
+file: pcie/common/rtl/pcie_pkg.sv
+- localparam logic [4:0] TYPE_DMWR       = 5'b1_1011; // DMWr with data; deprecated TCfgRd without
++ localparam logic [4:0] TYPE_DMWR       = 5'b1_1010;

@@ -17,14 +17,15 @@ class pcie_tlp_txn;
     static int unsigned next_id = 0;
     int unsigned        id;
 
-    // DW0 fields ("Common Packet Header Fields")
+    // DW0 fields ("Common Packet Header Fields for Non-Flit Mode")
     logic [2:0]         fmt;
     logic [4:0]         tlp_type;
     logic [2:0]         tc;
-    logic               attr2, ln, th, td, ep;
+    logic               attr2, th, td, ep;
     logic [1:0]         attr, at;
     logic [9:0]         length;
-    logic               rsvd_23, rsvd_19;
+    logic               t9, t8;         // Tag[9:8]
+    logic               rsvd_17;        // Reserved (formerly LN)
 
     // Header DWs 1..3 as raw words (index 0 unused; DW0 comes from the fields)
     logic [31:0]        hdr_dw[4];
@@ -53,8 +54,8 @@ class pcie_tlp_txn;
 
     function new();
         id = next_id++;
-        fmt = '0; tlp_type = '0; tc = '0; attr2 = 0; ln = 0; th = 0; td = 0; ep = 0;
-        attr = '0; at = '0; length = 10'd1; rsvd_23 = 0; rsvd_19 = 0;
+        fmt = '0; tlp_type = '0; tc = '0; attr2 = 0; rsvd_17 = 0; th = 0; td = 0; ep = 0;
+        attr = '0; at = '0; length = 10'd1; t9 = 0; t8 = 0;
         foreach (hdr_dw[i]) hdr_dw[i] = '0;
         digest = '0;
     endfunction
@@ -63,11 +64,15 @@ class pcie_tlp_txn;
     // Field access
     //--------------------------------------------------------------------------
     function logic [31:0] dw0();
-        return {fmt, tlp_type, rsvd_23, tc, rsvd_19, attr2, ln, th, td, ep, attr, at, length};
+        return {fmt, tlp_type, t9, tc, t8, attr2, rsvd_17, th, td, ep, attr, at, length};
     endfunction
 
     function tlp_kind_e kind();
         return pcie_tlp_decode_kind(fmt, tlp_type);
+    endfunction
+
+    function bit be_is_st();
+        return pcie_tlp_be_is_st(kind(), th);
     endfunction
 
     // TLPs with a reserved or prefix Fmt are packed with four header DWs.
@@ -142,9 +147,14 @@ class pcie_tlp_txn;
     endfunction
 
     // Byte enables satisfying "First/Last DW Byte Enables Rules" for a
-    // request of len DW.
+    // request of len DW. Where the byte carries ST[7:0] instead, any value
+    // is legal, so a random Steering Tag is written.
     function void pick_bes(int unsigned len, bit is_mem);
         logic [3:0] f, l;
+        if (be_is_st()) begin
+            hdr_dw[1][7:0] = 8'($urandom);
+            return;
+        end
         if (len == 1) begin
             f = 4'($urandom_range(0, 15));
             l = 4'b0000;
@@ -181,19 +191,20 @@ class pcie_tlp_txn;
         logic [2:0]  status_v[4] = '{3'b000, 3'b001, 3'b010, 3'b100};
 
         tc = 3'($urandom); attr = 2'($urandom); attr2 = 1'($urandom);
-        at = 2'($urandom_range(0, 2)); th = 0; ln = 0; ep = 0; td = 0;
-        rsvd_23 = 0; rsvd_19 = 0;
+        at = 2'($urandom_range(0, 2)); th = 0; rsvd_17 = 0; ep = 0; td = 0;
+        t9 = 1'($urandom); t8 = 1'($urandom);
         payload.delete();
         hdr_dw[1] = $urandom; hdr_dw[2] = $urandom; hdr_dw[3] = $urandom;
         digest = $urandom;
 
         case (k)
-            pcie_pkg::TLP_MRD, pcie_pkg::TLP_MRDLK, pcie_pkg::TLP_MWR: begin
-                fmt      = {1'b0, k == pcie_pkg::TLP_MWR, hdr4};
-                tlp_type = (k == pcie_pkg::TLP_MRDLK) ? 5'b00001 : 5'b00000;
+            pcie_pkg::TLP_MRD, pcie_pkg::TLP_MRDLK, pcie_pkg::TLP_MWR, pcie_pkg::TLP_DMWR: begin
+                fmt      = {1'b0, k inside {pcie_pkg::TLP_MWR, pcie_pkg::TLP_DMWR}, hdr4};
+                tlp_type = (k == pcie_pkg::TLP_MRDLK) ? 5'b00001 :
+                           (k == pcie_pkg::TLP_DMWR)  ? 5'b11011 : 5'b00000;
                 set_len(len);
                 th = ($urandom_range(0, 9) == 0);
-                ln = (k != pcie_pkg::TLP_MRDLK) && ($urandom_range(0, 19) == 0);
+                rsvd_17 = ($urandom_range(0, 19) == 0);
                 set_addr(legal_mem_addr(len), th ? 2'($urandom) : 2'b00);
                 set_req(req_id, tag, 4'b0, 4'b0);
                 pick_bes(len, 1'b1);
@@ -269,7 +280,8 @@ class pcie_tlp_txn;
                 return $urandom_range(1, 2);
             pcie_pkg::TLP_CAS:
                 return 2 << $urandom_range(0, 2);
-            pcie_pkg::TLP_MWR, pcie_pkg::TLP_MSGD, pcie_pkg::TLP_CPLD, pcie_pkg::TLP_CPLDLK: begin
+            pcie_pkg::TLP_MWR, pcie_pkg::TLP_DMWR, pcie_pkg::TLP_MSGD, pcie_pkg::TLP_CPLD,
+            pcie_pkg::TLP_CPLDLK: begin
                 short_cap = (3 * lanes + 2 < cap_dw) ? 3 * lanes + 2 : cap_dw;
                 if (r < 40) return $urandom_range(1, short_cap);
                 if (r < 80) return $urandom_range(1, cap_dw);

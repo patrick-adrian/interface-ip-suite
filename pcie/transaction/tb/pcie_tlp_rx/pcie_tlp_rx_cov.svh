@@ -57,10 +57,11 @@ class pcie_tlp_rx_cov;
                                              "DIGEST_MISSING", "NO_DATA_EXTRA_DW"});
         cp_truncated        = cg.add_point("truncated_after", '{"1_DW", "2_DW", "3_DW_OF_4"});
         cp_opt_rule         = cg.add_point("optional_rule",
-                                           '{"IOCFG_TC", "IOCFG_ATTR", "IOCFG_AT", "IOCFG_LENGTH",
+                                           '{"IOCFG_TC", "IOCFG_ATTR", "IOCFG_AT_NOT_CHECKED", "IOCFG_LENGTH",
                                              "IOCFG_LAST_BE", "BE_LEN1_LAST_NONZERO", "BE_FIRST_ZERO",
                                              "BE_LAST_ZERO", "BE_FIRST_NONCONTIG", "BE_LAST_NONCONTIG",
-                                             "BE_QW_ALIGNED_NONCONTIG_OK", "KB_CROSS", "KB_END_AT_PAGE"});
+                                             "BE_QW_ALIGNED_NONCONTIG_OK", "BE_ST_NOT_CHECKED",
+                                             "KB_CROSS", "KB_END_AT_PAGE"});
         cp_out_stall        = cg.add_point("output_stall", '{"STALLED", "NOT_STALLED"});
         cp_in_timing        = cg.add_point("input_timing", '{"CONTIGUOUS", "GAPS_INSIDE", "BACK_TO_BACK"});
         cp_reset            = cg.add_point("reset", '{"IDLE", "INPUT_MID_TLP", "OUTPUT_PENDING"});

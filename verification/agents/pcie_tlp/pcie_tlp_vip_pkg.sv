@@ -30,8 +30,8 @@ package pcie_tlp_vip_pkg;
         return {d[7:0], d[15:8], d[23:16], d[31:24]};
     endfunction
 
-    // Fmt/Type encodings of each kind (Revision 3.0, "Fmt[2:0] and Type[4:0]
-    // Field Encodings").
+    // Fmt/Type encodings of each kind (Revision 6.0, Non-Flit Mode, "Fmt[2:0]
+    // and Type[4:0] Field Encodings").
     function automatic bit pcie_tlp_kind_matches(tlp_kind_e k, logic [2:0] fmt, logic [4:0] t);
         case (k)
             pcie_pkg::TLP_MRD:      return (fmt == 3'b000 || fmt == 3'b001) && t == 5'b00000;
@@ -52,12 +52,19 @@ package pcie_tlp_vip_pkg;
             pcie_pkg::TLP_FETCHADD: return (fmt == 3'b010 || fmt == 3'b011) && t == 5'b01100;
             pcie_pkg::TLP_SWAP:     return (fmt == 3'b010 || fmt == 3'b011) && t == 5'b01101;
             pcie_pkg::TLP_CAS:      return (fmt == 3'b010 || fmt == 3'b011) && t == 5'b01110;
+            pcie_pkg::TLP_DMWR:     return (fmt == 3'b010 || fmt == 3'b011) && t == 5'b11011;
             pcie_pkg::TLP_PREFIX:   return fmt == 3'b100;
             default:                return 1'b0;
         endcase
     endfunction
 
-    localparam int unsigned PCIE_TLP_NUM_KINDS = 20;    // Including PREFIX and UNDEF
+    localparam int unsigned PCIE_TLP_NUM_KINDS = 21;    // Including PREFIX and UNDEF (the last two)
+
+    // Memory Read and DMWr Requests with TH set carry ST[7:0] in place of the
+    // byte enables ("First/Last DW Byte Enables Rules").
+    function automatic bit pcie_tlp_be_is_st(tlp_kind_e k, logic th);
+        return th && (k == pcie_pkg::TLP_MRD || k == pcie_pkg::TLP_MRDLK || k == pcie_pkg::TLP_DMWR);
+    endfunction
 
     function automatic tlp_kind_e pcie_tlp_decode_kind(logic [2:0] fmt, logic [4:0] t);
         for (int k = 0; k < PCIE_TLP_NUM_KINDS - 1; k++)
